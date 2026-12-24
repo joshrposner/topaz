@@ -5,10 +5,12 @@
 
 #include "common/runner.hpp"
 
+using namespace tpz::test;
+
 class ScenarioTest : public ::testing::TestWithParam<fs::path> {};
 
 TEST_P(ScenarioTest, Run) {
-  runner_detail::run(GetParam());   // EXPECT_*s inside fire against this test
+  run(GetParam());   // EXPECT_*s inside fire against this test
 }
 
 static std::vector<fs::path> collect_scenarios() {

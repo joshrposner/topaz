@@ -185,3 +185,23 @@ Dependencies between modules come from which headers a file includes, not from n
 - *Keep `tpz::eng`*: every module gets its own namespace, so the layout is uniform. Rejected because it puts the engine on the same level as its helpers, and it splits requests and events across two namespaces.
 - *Move the shared types into `tpz::eng` too*: also consistent, but then the core API is still one level down, and `net` code would name engine-namespace types everywhere.
 - *Keep engine files in `engine/` directories*: keeps the engine's files grouped together. Rejected because then the directory structure no longer tells you the namespace. If the top level gets crowded later, that's a hint the engine should be split into real sub-namespaces, not just subdirectories.
+
+## Tests
+
+### The invariant checker reads `OrderBook` internals through a friended accessor (2026-12-24)
+
+**Decision:** `OrderBook` declares one friend, `tpz::test::OrderBookAccess`. `order_book.hpp` forward-declares it, and it's defined in `tests/common/invariants.hpp`. The accessor only has static functions that return const references to the book's private members. The individual invariant checks are free functions in `tpz::test::invariants_detail` that read the book through the accessor. A single public function in `tpz::test` runs all of them.
+
+**Reasoning:** Some invariants can't be checked from outside the book. "Every order id in a level is in the id map, and every order in the map is in exactly one level" depends on cross-references between private containers. It's also the bug most likely to appear in Phase 5, when an order is removed from one structure but not the other. An empty level only shows up through `levels()` as a level with qty 0, which can't be told apart from a level whose total was computed wrong. Checking these needs the internals.
+
+With an accessor, only one small struct touches private members. The library header gets one forward declaration and one `friend` line, and neither changes as checks are added or renamed. The checks stay free functions, which matches how the rest of `tests/common/` is laid out (a public entry point, with its pieces in a `<file>_detail` namespace).
+
+Users of the library don't get access to the internals: `OrderBookAccess` is only defined in the test tree, and nothing in the library uses it. This isn't enforced, though. Anyone could define a struct with that name and read the internals. C++ access control guards against accidental use, not deliberate workarounds, and defining a struct in `tpz::test` is clearly outside the supported API.
+
+**Trade-off:** the accessor is tied to `OrderBook`'s members. An optimized Phase 5 book with different members needs its own `friend` line and its own accessor, or a template accessor specialized per book type. Checks that only need the public API (`orders()`, `levels()`) will work for any book. The internal ones have to be written for each implementation.
+
+**Alternatives considered:**
+- *Public API only*: works for any book type with `orders()` and `levels()`, which suits Phase 5's differential tests. Rejected because it can't check the cross-references between the level lists and the id map, the invariant most worth checking.
+- *A member `OrderBook::check_invariants()`*: sees everything without a `friend`, but puts test-only code in the shipped library, and every new book implementation has to write its own.
+- *Friend each check function*: each check needs its own `friend` line, and a qualified friend function must already be declared, so `order_book.hpp` would also need forward declarations of every check. Adding or renaming a check would mean editing the library header.
+- *Friend a class that contains the checks*: one `friend` line, but the checks have to become static members of that class rather than free functions in `invariants_detail`.

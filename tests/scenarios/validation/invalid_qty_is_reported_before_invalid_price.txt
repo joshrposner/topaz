@@ -1,0 +1,5 @@
+@book spread
+
+> SELL 0 @ 0
+| REJECTED SELL 0 @ 0 INVALID QTY
+? unchanged

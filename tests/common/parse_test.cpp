@@ -3,7 +3,8 @@
 #include "builders.hpp"
 #include "parse.hpp"
 
-// #include "parse.hpp"
+using namespace tpz;
+using namespace tpz::test;
 
 TEST(ParseRequestTest, NewLimitSell) {
   EXPECT_EQ(parse_request("SELL 10 @ 10125"), ask(Price(10125), Qty(10)));
@@ -79,6 +80,18 @@ TEST(ParseEventTest, RejectedLimitInvalidQty) {
 TEST(ParseEventTest, RejectedMarketInvalidQty) {
   EXPECT_EQ(parse_event("REJECTED SELL 0 MARKET INVALID QTY"),
             Event(Rejected(askm(Qty(0)), Rejected::Reason::InvalidQty)));
+}
+
+TEST(ParseEventTest, RejectedLimitInvalidPrice) {
+  EXPECT_EQ(parse_event("REJECTED BUY 5 @ 0 INVALID PRICE"),
+            Event(Rejected(bid(Price(0), Qty(5)),
+                           Rejected::Reason::InvalidPrice)));
+}
+
+TEST(ParseEventTest, RejectedLimitNegativePrice) {
+  EXPECT_EQ(parse_event("REJECTED SELL 5 @ -3 INVALID PRICE"),
+            Event(Rejected(ask(Price(-3), Qty(5)),
+                           Rejected::Reason::InvalidPrice)));
 }
 
 TEST(ParseEventTest, RejectedCancelNotFound) {

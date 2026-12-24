@@ -11,24 +11,7 @@
 
 #include <topaz/order_book.hpp>
 
-using tpz::Cancel;
-using tpz::Level;
-using tpz::MarketTif;
-using tpz::NewLimit;
-using tpz::NewMarket;
-using tpz::OrderId;
-using tpz::Price;
-using tpz::Qty;
-using tpz::Request;
-using tpz::RestingOrder;
-using tpz::Side;
-using tpz::Tif;
-using tpz::Accepted;
-using tpz::Canceled;
-using tpz::Event;
-using tpz::Filled;
-using tpz::Fulfilled;
-using tpz::Rejected;
+namespace tpz::test {
 
 namespace parse_detail {
 
@@ -150,8 +133,10 @@ inline Request parse_request(Tokens& t) {
 inline Rejected::Reason parse_reason(Tokens& t) {
   std::string_view tok = t.next();
   if (tok == "INVALID") {
-    t.expect("QTY");
-    return Rejected::Reason::InvalidQty;
+    std::string_view what = t.next();
+    if (what == "QTY") return Rejected::Reason::InvalidQty;
+    if (what == "PRICE") return Rejected::Reason::InvalidPrice;
+    t.fail(std::format("expected QTY or PRICE after INVALID, got \"{}\"", what));
   }
   if (tok == "NOT") {
     t.expect("FOUND");
@@ -197,3 +182,5 @@ inline Event parse_event(std::string_view line) {
   t.expect_end();
   return e;
 }
+
+}  // namespace tpz::test

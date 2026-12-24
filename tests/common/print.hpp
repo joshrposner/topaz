@@ -7,28 +7,8 @@
 
 #include <topaz/order_book.hpp>
 
-using tpz::Cancel;
-using tpz::Level;
-using tpz::MarketTif;
-using tpz::NewLimit;
-using tpz::NewMarket;
-using tpz::OrderId;
-using tpz::Price;
-using tpz::Qty;
-using tpz::Request;
-using tpz::RestingOrder;
-using tpz::Side;
-using tpz::Tif;
-using tpz::Accepted;
-using tpz::Canceled;
-using tpz::Event;
-using tpz::Filled;
-using tpz::Fulfilled;
-using tpz::Rejected;
-
-using Events = std::vector<Event>;
-using Levels = std::vector<Level>;
-
+// These stay in tpz, not tpz::test: GoogleTest finds operator<< and PrintTo by
+// argument-dependent lookup, which only searches the namespaces of the types.
 namespace tpz {
 
 template <typename Tag>
@@ -110,6 +90,8 @@ inline std::ostream& operator<<(std::ostream& os, Rejected::Reason reason) {
   switch (reason) {
     case Rejected::Reason::InvalidQty:
       return os << "InvalidQty";
+    case Rejected::Reason::InvalidPrice:
+      return os << "InvalidPrice";
     case Rejected::Reason::OrderIdNotFound:
       return os << "OrderIdNotFound";
   }

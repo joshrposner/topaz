@@ -1,0 +1,6 @@
+@book spread
+
+# would cross if its price were valid
+> SELL 5 @ -1
+| REJECTED SELL 5 @ -1 INVALID PRICE
+? unchanged

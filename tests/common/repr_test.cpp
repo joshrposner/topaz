@@ -3,6 +3,9 @@
 #include "builders.hpp"
 #include "repr.hpp"
 
+using namespace tpz;
+using namespace tpz::test;
+
 // Requests
 
 TEST(ReprTest, NewLimitSell) {
@@ -29,6 +32,10 @@ TEST(ReprTest, Cancel) {
 
 TEST(ReprTest, ReasonInvalidQty) {
   EXPECT_EQ("INVALID QTY", repr(Rejected::Reason::InvalidQty));
+}
+
+TEST(ReprTest, ReasonInvalidPrice) {
+  EXPECT_EQ("INVALID PRICE", repr(Rejected::Reason::InvalidPrice));
 }
 
 TEST(ReprTest, ReasonOrderIdNotFound) {
@@ -89,6 +96,12 @@ TEST(ReprTest, RejectedLimitInvalidQty) {
 TEST(ReprTest, RejectedMarketInvalidQty) {
   EXPECT_EQ("REJECTED SELL 0 MARKET INVALID QTY",
             repr(Rejected(askm(Qty(0)), Rejected::Reason::InvalidQty)));
+}
+
+TEST(ReprTest, RejectedLimitInvalidPrice) {
+  EXPECT_EQ("REJECTED BUY 5 @ 0 INVALID PRICE",
+            repr(Rejected(bid(Price(0), Qty(5)),
+                          Rejected::Reason::InvalidPrice)));
 }
 
 TEST(ReprTest, RejectedCancelNotFound) {

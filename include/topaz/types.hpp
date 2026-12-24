@@ -194,6 +194,7 @@ struct Canceled {
 struct Rejected {
   enum class Reason {
     InvalidQty,
+    InvalidPrice,
     OrderIdNotFound,
   };
   Request request;

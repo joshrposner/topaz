@@ -38,17 +38,19 @@
 #include "builders.hpp"
 #include "print.hpp"  // GTest printers for Event lists, RestingOrder, Level
 #include "repr.hpp"
+#include "invariants.hpp"
+
+namespace tpz::test {
 
 namespace fs = std::filesystem;
-
-using std::nullopt;
-using tpz::Event, tpz::Request, tpz::OrderBook;
-using parse_detail::Tokens;
 
 using Events = std::vector<Event>;
 using Levels = std::vector<Level>;
 
 namespace runner_detail {
+
+using parse_detail::Tokens;
+using std::nullopt;
 
 enum class Book {
   Empty,
@@ -275,7 +277,11 @@ inline void run_check(const OrderBook& book, Book start, const Check& check) {
   ), check);
 }
 
+}  // namespace runner_detail
+
 inline void run(const fs::path& path) {
+  using namespace runner_detail;
+
   Scenario s = parse_scenario(path);
   OrderBook book = make_book(s.book);
 
@@ -284,6 +290,7 @@ inline void run(const fs::path& path) {
                              item.line_no, item.line));
     if (const auto* step = std::get_if<ScenarioStep>(&item.item)) {
       Events actual = submit(book, step->req);
+      check_invariants(book);
       if (step->events) {
         EXPECT_EQ(actual, *step->events);
       }
@@ -294,4 +301,4 @@ inline void run(const fs::path& path) {
   }
 }
 
-} // namespace runner_detail
+}  // namespace tpz::test

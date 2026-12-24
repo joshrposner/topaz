@@ -9,8 +9,11 @@
 
 namespace tpz {
 
+namespace test { struct OrderBookAccess; }
+
 /// @brief Order book with matching engine
 class OrderBook {
+  friend struct test::OrderBookAccess;
  public:
   /// @brief Creates an empty order book
   OrderBook() noexcept;

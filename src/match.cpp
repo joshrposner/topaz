@@ -13,6 +13,10 @@ void OrderBook::dispatch(NewLimit order, std::vector<Event>* out) {
     emit(out, Rejected(order, Rejected::Reason::InvalidQty));
     return;
   }
+  if (order.price <= Price(0)) {
+    emit(out, Rejected(order, Rejected::Reason::InvalidPrice));
+    return;
+  }
 
   OrderId id = gen_id();
   emit(out, Accepted(id, order));
