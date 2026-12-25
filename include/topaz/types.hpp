@@ -9,6 +9,7 @@ namespace tpz {
 
 typedef std::int64_t  i64;
 typedef std::uint64_t u64;
+typedef unsigned char u8;
 
 /// @brief Integer wrapper that makes each @p Tag a distinct,
 /// non-interchangeable type.

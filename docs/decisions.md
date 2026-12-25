@@ -169,6 +169,19 @@ Expected cost: one `switch` on TIF per order, plus `switch`es on `Side`. Those c
 - *A separate sweep for market orders* (no limit, or `std::optional<Price>`): makes "no limit" explicit rather than a sentinel value. But it's either a second copy of the loop or an extra check on every level, for a case the sentinel already handles.
 - *FOK by sweeping and then rolling back*: avoids walking the book twice when the order fills. But undoing fills means restoring resting quantities and price levels, and taking back events already emitted, which is more complex and error-prone than a read-only check first.
 
+### Limit orders with a price of 0 or less are rejected (2026-12-24)
+
+**Decision:** `dispatch(NewLimit)` rejects a limit order whose price is 0 or less with a new reason, `Rejected::Reason::InvalidPrice`. The quantity is checked first, so an order with both a bad quantity and a bad price is rejected as `InvalidQty`. Market orders have no price, so they're unaffected.
+
+**Reasoning:** Prices are signed 64-bit ticks, so 0 and negative prices could be represented, but nothing in Topaz is meant to trade at them. Before this check, such an order was accepted and could rest or match. Rejecting it at the door keeps those prices out of the book, so code and tests can assume every resting price is positive. For example, the invariant checker uses `Price(-1)` as a "no previous level" marker. It gets its own reason rather than reusing `InvalidQty`, so a client can tell which field was wrong.
+
+Checking quantity first is arbitrary but fixed, so the output stays deterministic. `invalid_qty_is_reported_before_invalid_price.txt` pins it down.
+
+**Alternatives considered:**
+- *Allow prices of 0 or less*: some real markets do trade at zero or negative prices (oil futures in April 2020, electricity, spread contracts). Topaz doesn't model any of them. If it ever does, the minimum price should become a per-instrument setting rather than a fixed rule.
+- *Reuse `InvalidQty`, or a single generic `InvalidOrder` reason*: one fewer enum value, but the rejection would no longer say what was wrong.
+- *A precondition (`TPZ_ASSERT`)*: in Release builds a failed `TPZ_ASSERT` is undefined behaviour, and prices will come from clients over `tpz::net`. Same reasoning as for market + GTC above.
+
 ## Namespaces
 
 ### The core engine lives directly in `tpz` and `include/topaz/`; `dsa` and `net` are sub-namespaces and subdirectories (2026-11-07)
@@ -187,6 +200,24 @@ Dependencies between modules come from which headers a file includes, not from n
 - *Keep engine files in `engine/` directories*: keeps the engine's files grouped together. Rejected because then the directory structure no longer tells you the namespace. If the top level gets crowded later, that's a hint the engine should be split into real sub-namespaces, not just subdirectories.
 
 ## Tests
+
+### Test helpers live in `tpz::test`, with internals in `<file>_detail` (2026-12-24)
+
+**Decision:** Every helper in `tests/common/` that tests call directly lives in `tpz::test`, with no namespace per file: `bid`, `parse_request`, `repr`, `run`, `check_invariants`. Each header's internals go in a namespace named after the file, nested in `tpz::test`: `parse_detail`, `repr_detail`, `runner_detail`, `invariants_detail`, `order_flow_gen_detail`. Test `.cpp` files start with `using namespace tpz;` and `using namespace tpz::test;`. The GoogleTest printers in `print.hpp` are the exception and stay in `tpz`.
+
+**Reasoning:** The helpers were previously split between global functions, anonymous namespaces, and `*_detail` namespaces, with no consistent rule. Each header also started with global `using tpz::...;` declarations, which leaked into every file that included it. Inside `tpz::test`, `tpz` names are visible without those declarations, and short helper names (`bid`, `run`, `submit`) aren't global anymore.
+
+A single flat `tpz::test` fits how tests use the helpers: a test calls `bid(...)`, `repr(...)` and `parse_request(...)` side by side, so a namespace per file would only add qualifiers. Detail namespaces are per file so that internals of different headers can't collide. They're flat names (as in Abseil's `container_internal`) rather than `tpz::test::detail::parse`. In the nested form, an unqualified `parse::` inside `detail` would find `detail::parse` first and hide a public `tpz::test::parse`, if one were ever added.
+
+`print.hpp` has to stay in `tpz`: GoogleTest finds `operator<<` and `PrintTo` by argument-dependent lookup, which only searches the namespaces of the types being printed.
+
+The namespace doesn't follow the directory-mirrors-namespace rule (`tests/common/` isn't `tpz/test/`). That rule is for the library's public headers, and the test tree isn't part of the library.
+
+**Alternatives considered:**
+- *Global helpers*: the previous state. Works in a single test binary, but helper names and `using` declarations go into every file that includes the headers.
+- *A namespace per file* (`tpz::test::builders::bid`): see above.
+- *`tpz::testing`*: inside `tpz`, an unqualified `testing::` would find it instead of GoogleTest's `::testing`.
+- *Anonymous namespaces for internals*: internals can't be named from another header, but `runner.hpp` needs to use the parser's internals (`Tokens`, `parse_book_side`).
 
 ### The invariant checker reads `OrderBook` internals through a friended accessor (2026-12-24)
 
@@ -224,3 +255,36 @@ The binomial shape suits prices. Values are whole numbers in a fixed range, so n
 - *Uniform prices over a range*: simplest, but every price is equally likely, so a wide range rarely crosses and a narrow one leaves little depth to the book.
 - *A self-written normal distribution* (e.g. Box–Muller): also centre-weighted, but it uses floating point and `log`/`cos`, whose results can differ in the last bits between math libraries. It also needs rounding and clamping to produce whole prices in a fixed range.
 - *Sum of two uniform draws* (triangular distribution): integer-only and portable too, but less concentrated near the mid than a binomial over the same range.
+
+### Test helpers throw `std::invalid_argument` for invalid parameters (2026-12-25)
+
+**Decision:** When a test helper is given invalid parameters, for example `BinomialHalf(70)` or a `UniformInt` with an empty range, it throws `std::invalid_argument`, and constructors check their arguments before the object is used. The parser already reported bad input the same way.
+
+**Reasoning:** A violated precondition here is a bug in the test setup, and the test has to stop before using the bad values, which would often be undefined behaviour (e.g. shifting by a negative amount). A thrown exception does that in every build type. GoogleTest catches it, reports the message, and fails only that test. A constructor that throws also means an object with invalid parameters never exists.
+
+The engine's "no exceptions" rule is about the hot path. It doesn't cover test setup code.
+
+**Alternatives considered:**
+- *`EXPECT_*`*: records the failure but carries on, so the bad object is still used.
+- *`ASSERT_*`*: doesn't compile in a constructor, because it expands to `return` with a `void` expression. Even where it compiles, it only returns from the current function, so the caller still continues.
+- *`assert`*: compiled out under `NDEBUG`, which is how tests are normally built (Release).
+- *`TPZ_ASSERT`*: in Release it becomes `std::unreachable()`, so the compiler may assume the condition can't be false. That makes a violation undefined behaviour instead of a reported failure.
+
+### Generator distributions use exactly one generator output per sample (2026-12-25)
+
+**Decision:** The order-flow generator's distributions (`BinomialHalf` and `UniformInt` in `tests/common/order_flow_gen.hpp`) each call the generator exactly once per sample, whatever their parameters, and use only integer arithmetic.
+
+- `BinomialHalf(n)` returns the number of set bits in the **high** n bits of one output (`std::popcount`). It requires n ≤ 64, so one output is always enough. It returns a count in [0, n], and converting that to a price is the caller's job.
+- `UniformInt(lo, hi)` returns a value in the **half-open** range [lo, hi), and `max()` reports `hi - 1`. Bounds are signed (`i64`). The width and offset are computed in `u64` and converted back at the end, which is defined for any lo < hi since C++20 (two's complement, and conversions to signed wrap modulo 2^64). It reduces with `%`.
+
+**Reasoning:** All draws (prices, quantities, request types, cancel targets) come from one shared generator stream. If a distribution used a variable number of outputs, changing one parameter would shift every later draw and change the whole recorded stream. With fixed use, changing the price spread changes prices and nothing else. Which bits `BinomialHalf` uses is part of the contract because it changes the values, and therefore the golden files. The high bits are the usual convention.
+
+`UniformInt` excludes `hi` so the width always fits in a `u64`. With an inclusive upper bound, the range from the smallest to the largest value would have a width of 2^64, and the width would wrap to 0, making `%` divide by zero. Doing the arithmetic in `u64` avoids signed overflow, which `hi - lo` in `i64` would hit for bounds far apart.
+
+Reducing with `%` slightly favours the lowest values whenever 2^64 isn't a multiple of the width. For the widths used here the effect is negligible: for a width of 50, the lowest 16 values are more likely by a factor of about 1 + 2.7 × 10^-18. It only becomes noticeable for widths that are a sizeable fraction of 2^64.
+
+**Alternatives considered:**
+- *Rejection sampling* (discard and redraw outputs that would cause the bias; Lemire's method is the fast version): unbiased, but it sometimes uses more than one output per sample, which breaks the fixed-use rule.
+- *Inclusive upper bound*: matches `std::uniform_int_distribution`, but needs a special case for the full range.
+- *Unsigned bounds only*: simpler arithmetic, but every call site would have to convert to the signed `Rep` of `Qty`/`Price`/`OrderId`, and negative ranges (e.g. invalid quantities for rejection tests) couldn't be generated.
+- *`BinomialHalf` for n > 64 using several outputs*: possible, but the number of outputs used would then depend on n. n ≤ 64 already gives a standard deviation of up to 4 ticks.
