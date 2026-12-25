@@ -7,6 +7,9 @@
 
 namespace tpz {
 
+typedef std::int64_t  i64;
+typedef std::uint64_t u64;
+
 /// @brief Integer wrapper that makes each @p Tag a distinct,
 /// non-interchangeable type.
 ///
@@ -24,7 +27,7 @@ template <typename Tag>
 class StrongInt {
  public:
   /// @brief Underlying integer representation.
-  using Rep = std::int64_t;
+  using Rep = i64;
 
   /// @brief Creates a value of zero.
   constexpr StrongInt() : val_(0) {};

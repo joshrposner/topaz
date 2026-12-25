@@ -205,3 +205,22 @@ Users of the library don't get access to the internals: `OrderBookAccess` is onl
 - *A member `OrderBook::check_invariants()`*: sees everything without a `friend`, but puts test-only code in the shipped library, and every new book implementation has to write its own.
 - *Friend each check function*: each check needs its own `friend` line, and a qualified friend function must already be declared, so `order_book.hpp` would also need forward declarations of every check. Adding or renaming a check would mean editing the library header.
 - *Friend a class that contains the checks*: one `friend` line, but the checks have to become static members of that class rather than free functions in `invariants_detail`.
+
+### The order-flow generator uses its own splitmix64 and no `<random>` distributions (2026-12-25)
+
+**Decision:** The random order-flow generator uses a self-written splitmix64 as its PRNG. Every mapping from raw 64-bit output to a value (prices, quantities, request types, cancel targets) is written in the generator's own code. Nothing uses the `<random>` distributions.
+
+Prices follow a binomial distribution with p = 0.5, computed by counting the set bits in n random bits. Each bit is a fair coin flip, so the count is exactly Binomial(n, 0.5). Prices are the configured mid plus that count minus n/2, so they fall in [mid − n/2, mid + n/2], are most likely near the mid, and have a standard deviation of √n / 2. n is a generator config option.
+
+**Reasoning:** The golden snapshot test (Phase 2) compares output recorded once against output generated on every run, and the project has to build on GCC, Clang, and MSVC. So the same seed must produce the same request stream on all three. The standard specifies the generator engines' output exactly, but not the algorithms the distributions use. libstdc++, libc++, and the MSVC STL implement them differently, so a distribution would give different values per compiler even with an identical engine. Writing the mapping ourselves means the whole stream is defined by our code alone.
+
+splitmix64 is small and fast: one 64-bit word of state and a few shifts, multiplies, and xors per output. Any 64-bit value is a valid seed. Its period is 2^64, and its output passes standard statistical test suites (e.g. TestU01's BigCrush), which is far more than test data needs.
+
+The binomial shape suits prices. Values are whole numbers in a fixed range, so no rounding or clamping is needed, and they cluster around the mid, so new orders often cross the spread and levels are created and emptied often. The bit-count method gives the exact distribution, needs only integer operations, and is identical on every compiler.
+
+**Alternatives considered:**
+- *`std::binomial_distribution` on top of splitmix64*: same shape, but its output differs per standard library, so golden files would only be valid on the compiler that recorded them.
+- *`std::mt19937_64`*: its output is also identical on every compiler, but it has about 2.5 KB of state and is slower to seed and step than splitmix64, with no benefit for test data. The distribution problem is the same either way.
+- *Uniform prices over a range*: simplest, but every price is equally likely, so a wide range rarely crosses and a narrow one leaves little depth to the book.
+- *A self-written normal distribution* (e.g. Box–Muller): also centre-weighted, but it uses floating point and `log`/`cos`, whose results can differ in the last bits between math libraries. It also needs rounding and clamping to produce whole prices in a fixed range.
+- *Sum of two uniform draws* (triangular distribution): integer-only and portable too, but less concentrated near the mid than a binomial over the same range.
