@@ -11,6 +11,25 @@
 
 namespace tpz::test {
 
+struct OrderFlowWeights {
+  int cancel = 10;
+  int market_ioc = 4;
+  int market_fok = 1;
+  int gtc_limit = 65;
+  int ioc_limit = 10;
+  int fok_limit = 10;
+
+  constexpr int total() const { return gtc_limit + cancel + ioc_limit + fok_limit + market; }
+};
+
+struct OrderFlowConfig {
+  Price mid_price = Price(10000);
+  unsigned price_spread = 10; // number of bits for binomial, should be even and <= 64
+  i64 qty_lo = 0;  // inclusive; 0 occasionally exercises invalid qty
+  i64 qty_hi = 51; // exclusive
+  OrderFlowWeights weights{};
+};
+
 namespace order_flow_gen_detail {
 
 struct SplitMix64 {
@@ -74,13 +93,55 @@ struct BinomialHalf {
   result_type max() const { return n; }
 };
 
+inline Side rand_side(SplitMix64 g) {
+  return UniformInt(0, 100)(g) < 50 ? Side::Ask : Side::Bid;
+}
+
+inline Qty rand_qty(const OrderFlowConfig& cfg, SplitMix64 g) {
+  return Qty(UniformInt(cfg.qty_lo, cfg.qty_hi)(g));
+}
+
+inline Price rand_price(const OrderFlowConfig& cfg, SplitMix64 g) {
+  return cfg.mid_price + Price(BinomialHalf(cfg.price_spread)(g) - (cfg.price_spread / 2));
+}
+
+inline OrderId rand_id(std::size_t iteration, SplitMix64 g) {
+  return OrderId(UniformInt(1, static_cast<i64>(iteration + 2))(g));
+}
+
+inline MarketTif rand_market_tif(const OrderFlowConfig& cfg, SplitMix64 g) {
+  // TODO
+}
+
+inline Tif rand_tif(const OrderFlowConfig& cfg, SplitMix64 g) {
+  // TODO
+}
+
+inline Cancel gen_cancel(std::size_t iteration, SplitMix64 g) {
+  return Cancel(rand_id(iteration, g));
+}
+
+inline NewMarket gen_market(const OrderFlowConfig& cfg, SplitMix64 g) {
+  return NewMarket(rand_side(g), rand_qty(cfg, g), rand_market_tif(cfg, g));
+}
+
+inline NewLimit gen_limit(const OrderFlowConfig& cfg, SplitMix64 g) {
+  return NewLimit(rand_side(g), rand_price(cfg, g), rand_qty(cfg, g), rand_tif(cfg, g));
+}
+
+inline Request gen_request(const OrderFlowConfig& cfg, std::size_t iteration, SplitMix64 g) {
+  // TODO
+}
+
 } // namespace order_flow_gen_detail
 
-inline std::vector<Request> gen_order_flow(std::size_t n, u64 seed) {
-  std::vector<Request> requests(n);
-  for (std::size_t i = 0; i < n; i++) {
 
-  }
+inline std::vector<Request> gen_order_flow(std::size_t n, u64 seed, OrderFlowConfig cfg = {}) {
+  if (cfg.weights.total() != 100) throw std::invalid_argument("order flow weights should add up to 100");
+
+  std::vector<Request> requests(n);
+  order_flow_gen_detail::SplitMix64 generator(seed);
+  // TODO
 }
 
 } // namespace tpz::test
