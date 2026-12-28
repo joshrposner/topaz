@@ -9,7 +9,7 @@
 #include "common/snapshot.hpp"
 
 using namespace tpz::test;
-using tpz::OrderBook, tpz::Request;
+using tpz::Request;
 
 inline bool update_mode() {
   const char* v = std::getenv("TPZ_UPDATE_SNAPSHOT");
@@ -25,7 +25,7 @@ TEST(SnapshotTest, Run) {
     create_snapshot(book, order_flow, golden_dir);
   }
   else {
-    OrderBook book;
+    ReferenceBook book;
     create_snapshot(book, order_flow, test_dir);
     compare_snapshots(golden_dir, test_dir);
   }
