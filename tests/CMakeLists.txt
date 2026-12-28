@@ -21,6 +21,7 @@ add_executable(tpz_tests
   dsa/list_test.cpp
   scenario_test.cpp
   random_order_flow_test.cpp
+  snapshot_test.cpp
 )
 
 target_link_libraries(tpz_tests
@@ -31,7 +32,9 @@ target_link_libraries(tpz_tests
 )
 
 target_compile_definitions(tpz_tests PRIVATE
-  TPZ_SCENARIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/scenarios")
+  _CRT_SECURE_NO_WARNINGS # suppress std::getenv deprecated
+  TPZ_SCENARIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/scenarios"
+  TPZ_SNAPSHOT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/snapshots")
 
 tpz_copy_asan_runtime(tpz_tests)
 

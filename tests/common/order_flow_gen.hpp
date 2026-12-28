@@ -152,7 +152,6 @@ inline Request gen_request(const OrderFlowConfig& cfg, std::size_t iteration, Sp
 
 } // namespace order_flow_gen_detail
 
-
 inline std::vector<Request> gen_order_flow(std::size_t n, u64 seed, OrderFlowConfig cfg = {}) {
   if (cfg.weights.total() != 100) throw std::invalid_argument("order flow weights should add up to 100");
   if (cfg.price_spread % 2 != 0) throw std::invalid_argument("price spread should be even");

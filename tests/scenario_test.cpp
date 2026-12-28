@@ -3,14 +3,35 @@
 #include <algorithm>
 #include <filesystem>
 
-#include "common/runner.hpp"
+#include <topaz/order_book.hpp>
+
+#include "common/invariants.hpp"
+#include "common/scenarios.hpp"
 
 using namespace tpz::test;
+
+using tpz::OrderBook;
 
 class ScenarioTest : public ::testing::TestWithParam<fs::path> {};
 
 TEST_P(ScenarioTest, Run) {
-  run_scenario(GetParam());   // EXPECT_*s inside fire against this test
+  Scenario s = parse_scenario(GetParam());
+  OrderBook book = make_book(s.book);
+
+  for (const ScenarioItem& item : s.items) {
+    SCOPED_TRACE(std::format("{}:{}: {}", GetParam().filename().string(),
+                             item.line_no, item.line));
+    if (const auto* step = std::get_if<ScenarioStep>(&item.item)) {
+      Events actual = submit(book, step->req);
+      check_invariants(book);
+      if (step->events) {
+        EXPECT_EQ(actual, *step->events);
+      }
+    }
+    else {
+      run_check(book, s.book, std::get<Check>(item.item));
+    }
+  }
 }
 
 static std::vector<fs::path> collect_scenarios() {
