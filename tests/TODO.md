@@ -154,12 +154,12 @@ Decisions to make (and record in `docs/decisions.md`):
 
 ## Checklist
 
-- [ ] Read up on golden/snapshot and differential testing (above is enough to start)
-- [ ] Invariant checker in `tests/common/`, run after every scenario request, seen catching a deliberate bug
-- [ ] Decision recorded: what the invariant checker can see
-- [ ] Seeded generator with configurable mix, clustered prices, and mostly-live cancels, plus tests for the generator itself
-- [ ] Decision recorded: RNG choice (cross-compiler reproducibility)
-- [ ] Random test: several seeds × thousands of requests, invariants after each, event-type counts sanity-checked
+- [X] Read up on golden/snapshot and differential testing (above is enough to start)
+- [X] Invariant checker in `tests/common/`, run after every scenario request, seen catching a deliberate bug
+- [X] Decision recorded: what the invariant checker can see
+- [X] Seeded generator with configurable mix, clustered prices, and mostly-live cancels, plus tests for the generator itself
+- [X] Decision recorded: RNG choice (cross-compiler reproducibility)
+- [X] Random test: several seeds × thousands of requests, invariants after each, event-type counts sanity-checked
 - [ ] Golden file recorded from the Phase 1 book, with an update mode
 - [ ] Reference book's home and the "any book" concept decided and recorded
 - [ ] Differential harness, seen passing (book vs itself) and failing (book vs broken copy)

@@ -10,7 +10,7 @@ using namespace tpz::test;
 class ScenarioTest : public ::testing::TestWithParam<fs::path> {};
 
 TEST_P(ScenarioTest, Run) {
-  run(GetParam());   // EXPECT_*s inside fire against this test
+  run_scenario(GetParam());   // EXPECT_*s inside fire against this test
 }
 
 static std::vector<fs::path> collect_scenarios() {

@@ -203,9 +203,9 @@ Dependencies between modules come from which headers a file includes, not from n
 
 ### Test helpers live in `tpz::test`, with internals in `<file>_detail` (2026-12-24)
 
-**Decision:** Every helper in `tests/common/` that tests call directly lives in `tpz::test`, with no namespace per file: `bid`, `parse_request`, `repr`, `run`, `check_invariants`. Each header's internals go in a namespace named after the file, nested in `tpz::test`: `parse_detail`, `repr_detail`, `runner_detail`, `invariants_detail`, `order_flow_gen_detail`. Test `.cpp` files start with `using namespace tpz;` and `using namespace tpz::test;`. The GoogleTest printers in `print.hpp` are the exception and stay in `tpz`.
+**Decision:** Every helper in `tests/common/` that tests call directly lives in `tpz::test`, with no namespace per file: `bid`, `parse_request`, `repr`, `run_scenario`, `check_invariants`. Each header's internals go in a namespace named after the file, nested in `tpz::test`: `parse_detail`, `repr_detail`, `scenarios_detail`, `invariants_detail`, `order_flow_gen_detail`. Test `.cpp` files start with `using namespace tpz;` and `using namespace tpz::test;`. The GoogleTest printers in `print.hpp` are the exception and stay in `tpz`.
 
-**Reasoning:** The helpers were previously split between global functions, anonymous namespaces, and `*_detail` namespaces, with no consistent rule. Each header also started with global `using tpz::...;` declarations, which leaked into every file that included it. Inside `tpz::test`, `tpz` names are visible without those declarations, and short helper names (`bid`, `run`, `submit`) aren't global anymore.
+**Reasoning:** The helpers were previously split between global functions, anonymous namespaces, and `*_detail` namespaces, with no consistent rule. Each header also started with global `using tpz::...;` declarations, which leaked into every file that included it. Inside `tpz::test`, `tpz` names are visible without those declarations, and short helper names (`bid`, `submit`) aren't global anymore.
 
 A single flat `tpz::test` fits how tests use the helpers: a test calls `bid(...)`, `repr(...)` and `parse_request(...)` side by side, so a namespace per file would only add qualifiers. Detail namespaces are per file so that internals of different headers can't collide. They're flat names (as in Abseil's `container_internal`) rather than `tpz::test::detail::parse`. In the nested form, an unqualified `parse::` inside `detail` would find `detail::parse` first and hide a public `tpz::test::parse`, if one were ever added.
 
@@ -217,7 +217,7 @@ The namespace doesn't follow the directory-mirrors-namespace rule (`tests/common
 - *Global helpers*: the previous state. Works in a single test binary, but helper names and `using` declarations go into every file that includes the headers.
 - *A namespace per file* (`tpz::test::builders::bid`): see above.
 - *`tpz::testing`*: inside `tpz`, an unqualified `testing::` would find it instead of GoogleTest's `::testing`.
-- *Anonymous namespaces for internals*: internals can't be named from another header, but `runner.hpp` needs to use the parser's internals (`Tokens`, `parse_book_side`).
+- *Anonymous namespaces for internals*: internals can't be named from another header, but `scenarios.hpp` needs to use the parser's internals (`Tokens`, `parse_book_side`).
 
 ### The invariant checker reads `OrderBook` internals through a friended accessor (2026-12-24)
 
@@ -277,6 +277,8 @@ The engine's "no exceptions" rule is about the hot path. It doesn't cover test s
 - `BinomialHalf(n)` returns the number of set bits in the **high** n bits of one output (`std::popcount`). It requires n ≤ 64, so one output is always enough. It returns a count in [0, n], and converting that to a price is the caller's job.
 - `UniformInt(lo, hi)` returns a value in the **half-open** range [lo, hi), and `max()` reports `hi - 1`. Bounds are signed (`i64`). The width and offset are computed in `u64` and converted back at the end, which is defined for any lo < hi since C++20 (two's complement, and conversions to signed wrap modulo 2^64). It reduces with `%`.
 
+*Addendum (2026-12-27):* the order of draws within a request is fixed as well. Each request first draws its type, then its fields in this order: side, price, qty, TIF for a limit, side, qty, TIF for a market order, and the id for a cancel. Each field is drawn in its own statement before the request is constructed, never inside the constructor's argument list. In a function call the evaluation order of arguments is unspecified, and GCC, Clang and MSVC differ, so the same seed could assign the same outputs to different fields on different compilers. Parenthesized aggregate init is probably initialized in order like braces, but that holds only while `NewLimit` and `NewMarket` stay aggregates, and adding a constructor would change it silently. Like the choice of bits in `BinomialHalf`, the draw order is part of the stream's contract: changing it changes the golden files.
+
 **Reasoning:** All draws (prices, quantities, request types, cancel targets) come from one shared generator stream. If a distribution used a variable number of outputs, changing one parameter would shift every later draw and change the whole recorded stream. With fixed use, changing the price spread changes prices and nothing else. Which bits `BinomialHalf` uses is part of the contract because it changes the values, and therefore the golden files. The high bits are the usual convention.
 
 `UniformInt` excludes `hi` so the width always fits in a `u64`. With an inclusive upper bound, the range from the smallest to the largest value would have a width of 2^64, and the width would wrap to 0, making `%` divide by zero. Doing the arithmetic in `u64` avoids signed overflow, which `hi - lo` in `i64` would hit for bounds far apart.
@@ -288,3 +290,18 @@ Reducing with `%` slightly favours the lowest values whenever 2^64 isn't a multi
 - *Inclusive upper bound*: matches `std::uniform_int_distribution`, but needs a special case for the full range.
 - *Unsigned bounds only*: simpler arithmetic, but every call site would have to convert to the signed `Rep` of `Qty`/`Price`/`OrderId`, and negative ranges (e.g. invalid quantities for rejection tests) couldn't be generated.
 - *`BinomialHalf` for n > 64 using several outputs*: possible, but the number of outputs used would then depend on n. n ≤ 64 already gives a standard deviation of up to 4 ticks.
+
+### Generated cancels target any id seen so far, not mostly live orders (2026-12-27)
+
+**Decision:** For the request at index i (counting from 0), a generated cancel picks its id uniformly from [1, i + 1]. The generator doesn't track which ids were handed out or which orders are still resting.
+
+**Reasoning:** The generator stays independent of any book. Its output is a plain `std::vector<Request>` determined by the seed and config alone, which is what the golden snapshot and the differential harness need: both feed the same list to one or more books. A generator that knew which orders are live would have to either guess which requests got accepted, or read the book's events as it goes, which would tie the stream to one implementation.
+
+The range covers every id the book could have assigned by request i, since at most one id is assigned per request. So cancels hit live orders, filled or canceled orders, and ids that were never assigned, which covers the success path and both rejection paths. That's enough for the snapshot and differential tests, which need coverage rather than realistic flow.
+
+**Trade-off:** fewer cancels hit live orders as a run goes on. Requests don't all take an id, and older orders are more likely to be gone, so late in a long run most cancels are rejected. Cancels of live orders, the most interesting case, become rare.
+
+**Alternatives considered:**
+- *Assume every generated limit order gets the next id, and draw mostly from those*: keeps the generator book-independent and raises the live-hit rate. Rejected for now as extra state for a benefit the current tests don't need. It's the first thing to try if cancel coverage turns out to be too thin.
+- *Draw from ids the book reports as resting*: the most realistic, but the generator then needs a book, so the stream is no longer a fixed list that can be fed to two implementations or saved to a file.
+- *Bias toward recent ids*: recent orders are more likely to be live, but it still guesses, and it adds a second distribution to keep stable across compilers.

@@ -17,8 +17,10 @@ include(GoogleTest)
 add_executable(tpz_tests
   common/repr_test.cpp
   common/parse_test.cpp
+  common/order_flow_gen_test.cpp
   dsa/list_test.cpp
   scenario_test.cpp
+  random_order_flow_test.cpp
 )
 
 target_link_libraries(tpz_tests
