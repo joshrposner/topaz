@@ -20,8 +20,9 @@ add_executable(tpz_tests
   common/order_flow_gen_test.cpp
   dsa/list_test.cpp
   scenario_test.cpp
-  random_order_flow_test.cpp
+  order_flow_test.cpp
   snapshot_test.cpp
+  differential_test.cpp
 )
 
 target_link_libraries(tpz_tests

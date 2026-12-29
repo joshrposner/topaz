@@ -9,18 +9,13 @@
 
 #include <gtest/gtest.h>
 
+#include "book_concept.hpp"
 #include "repr.hpp"
 #include "topaz/types.hpp"
 
 namespace fs = std::filesystem;
 
 namespace tpz::test {
-
-template<typename T>
-concept Book = requires(T t, Request r, std::vector<Event>& o){
-  t.submit(r);
-  t.submit(r, o);
-};
 
 template<Book B>
 inline void create_snapshot(B book, const std::vector<Request>& requests, const fs::path& path) {

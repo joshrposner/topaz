@@ -16,7 +16,7 @@ The repo contains:
 ## Status
 
 <!-- Update this as the project moves. Keep it short. -->
-Phase 1 complete, naive book implemented. Current focus: test infrastructure
+Phase 2 complete. Current focus: more order types and operations.
 
 Progress is tracked in [`docs/roadmap.md`](docs/roadmap.md). Check it to see which phase is in progress and pitch explanations to match. Earlier phases deliberately use naive standard containers, so don't suggest Phase 5 optimizations while Phases 1–4 are still open.
 

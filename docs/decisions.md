@@ -272,7 +272,7 @@ The engine's "no exceptions" rule is about the hot path. It doesn't cover test s
 
 ### Generator distributions use exactly one generator output per sample (2026-12-25)
 
-**Decision:** The order-flow generator's distributions (`BinomialHalf` and `UniformInt` in `tests/common/order_flow_gen.hpp`) each call the generator exactly once per sample, whatever their parameters, and use only integer arithmetic.
+**Decision:** The order-flow generator's distributions (`BinomialHalf` and `UniformInt`, now in `tests/common/random.hpp`) each call the generator exactly once per sample, whatever their parameters, and use only integer arithmetic.
 
 - `BinomialHalf(n)` returns the number of set bits in the **high** n bits of one output (`std::popcount`). It requires n ≤ 64, so one output is always enough. It returns a count in [0, n], and converting that to a price is the caller's job.
 - `UniformInt(lo, hi)` returns a value in the **half-open** range [lo, hi), and `max()` reports `hi - 1`. Bounds are signed (`i64`). The width and offset are computed in `u64` and converted back at the end, which is defined for any lo < hi since C++20 (two's complement, and conversions to signed wrap modulo 2^64). It reduces with `%`.
@@ -305,3 +305,58 @@ The range covers every id the book could have assigned by request i, since at mo
 - *Assume every generated limit order gets the next id, and draw mostly from those*: keeps the generator book-independent and raises the live-hit rate. Rejected for now as extra state for a benefit the current tests don't need. It's the first thing to try if cancel coverage turns out to be too thin.
 - *Draw from ids the book reports as resting*: the most realistic, but the generator then needs a book, so the stream is no longer a fixed list that can be fed to two implementations or saved to a file.
 - *Bias toward recent ids*: recent orders are more likely to be live, but it still guesses, and it adds a second distribution to keep stable across compilers.
+
+### The reference book is a frozen copy in the test tree (2026-12-28)
+
+**Decision:** The Phase 1 naive book is kept as `tpz::test::ReferenceBook` in `tests/common/reference_book.hpp`. It is a header-only copy of `OrderBook` (`src/order_book.cpp` and `src/match.cpp` merged into one class) with the same public interface and the same data structures. It is never optimized or refactored: its only job is to keep behaving exactly like the Phase 1 book.
+
+**Reasoning:** Phase 5 rewrites `OrderBook` in place. Without a separate copy, the only record of the Phase 1 behavior would be the golden file, which covers one recorded stream. With a copy, the differential test can compare the optimized book against it on any number of fresh streams. Keeping it in the test tree keeps it out of the shipped library, and header-only matches the rest of `tests/common/`, which has no `src/` layer.
+
+**Alternatives considered:**
+- *Keep it in the library under another name*: the GUI and benchmarks could use it too (e.g. to benchmark naive vs optimized), but it would ship test-only code with the library. Easy to move later if Phase 4/5 benchmarks want it.
+- *Rely on the golden file alone*: no second copy to maintain, but only the recorded stream is ever checked.
+
+### Tests use concrete book types; only the snapshot and differential helpers are generic (2026-12-28)
+
+**Decision:** There is no project-wide "any book" concept. Each test uses the book it is about: scenario and order-flow tests use `OrderBook`, the snapshot test uses `ReferenceBook`, and the differential test uses both. Only `create_snapshot` and `run_differential` are templates, constrained by a small `Book` concept (`tests/common/book_concept.hpp`) that requires `submit(Request, std::vector<Event>&)`, `orders()` returning `const std::unordered_map<OrderId, RestingOrder>&`, and `levels(Side)` returning `std::vector<Level>`.
+
+**Reasoning:** With exactly two implementations, each test touches a fixed set of types, so making every helper generic adds templates for no use. The invariant checker in particular reads `OrderBook`'s private members through `OrderBookAccess`, so it has to be rewritten for the Phase 5 internals whether or not it takes a concept. `run_differential` does need to be generic, because checking the harness itself means calling it with types other than `ReferenceBook` and `OrderBook` (a book against itself, a book against a deliberately broken copy).
+
+**Alternatives considered:**
+- *A `BookLike` concept everywhere, with typed tests (`TYPED_TEST`)*: every scenario and invariant check would run against every implementation for free. Rejected as unnecessary with two books whose roles are fixed. Worth revisiting if a third implementation appears.
+
+### The snapshot test pins the reference book; update mode is an environment variable (2026-12-28)
+
+**Decision:** The snapshot test runs a fixed stream (seed 0, 10,000 requests) through `ReferenceBook` only. Normally it writes `tests/snapshots/test.txt` and compares it line by line against `tests/snapshots/golden.txt`. With `TPZ_UPDATE_SNAPSHOT=1` set, it overwrites `golden.txt` instead and reports the test as skipped, so a run in update mode can't be mistaken for a pass. The optimized book is not compared against the golden file.
+
+**Reasoning:** Each test has one job. The snapshot pins the reference to the behavior the scenarios approved, catching changes in shared code (`Request`, `Event`, `repr`) and differences between compilers. The differential test then checks the optimized book against the reference. If the reference matches the golden file and the optimized book matches the reference, the optimized book matches too, so comparing it to the golden file directly adds no guarantee.
+
+Update mode is read at run time with `std::getenv`, so the same build can check or update, and the setting ends with the shell command or session. The test target defines `_CRT_SECURE_NO_WARNINGS` because the Microsoft CRT marks `getenv` deprecated. That warning is about thread safety, which doesn't matter for a single read in a test, and the definition has no effect on other platforms.
+
+The comparison stops at the first mismatching line, since one diverging request shifts every line after it. It strips a trailing `\r` so CRLF checkouts compare equal.
+
+**Alternatives considered:**
+- *Compare both books against the golden file*: redundant given the differential test, though cheap, and a failure points straight at a golden line.
+- *A CMake option compiled in as a definition*: each toggle needs a reconfigure and rebuild, and the value persists in `CMakeCache.txt`, so update mode is easy to leave on.
+- *A command-line flag to `tpz_tests`*: run-time like an environment variable, but needs a custom `main()` instead of `gtest_main`.
+
+### Random tests run fixed seeds plus one random seed per run (2026-12-28)
+
+**Decision:** The order-flow test runs seeds 0, 1 and 2 and the differential test runs seeds 3, 4 and 5, each plus one seed from `std::random_device` per run (two 32-bit draws combined into a `u64`). The snapshot test uses seed 0. The differential seeds are kept apart from the snapshot's, since the snapshot already covers the reference book on seed 0.
+
+**Reasoning:** The fixed seeds make regressions reproducible and keep CI results stable. The random seed explores new input over time. A random-seed failure is only useful if the seed is reported, so it has to appear in the failure output.
+
+**Alternatives considered:**
+- *Fixed seeds only*: fully reproducible, but never tests new input.
+- *Random seeds only*: a bug may surface on an unrelated commit and not reproduce on the next run.
+
+### The `Book` concept's `orders()` return type is deferred to Phase 5 (2026-12-28)
+
+**Decision:** For now, the `Book` concept in `tests/common/book_concept.hpp` requires `orders()` to return exactly `const std::unordered_map<OrderId, RestingOrder>&`, which is what `OrderBook` and `ReferenceBook` return today. This is a known limitation, to be revisited when the Phase 5 book's order storage is designed.
+
+**Reasoning:** The Phase 5 book will likely store orders in a pool and an open-addressing map, not a `std::unordered_map`, so it probably won't satisfy the concept as written. But the right fix depends on what it actually returns, which isn't designed yet. Choosing a common form now would mean guessing.
+
+**Options for when it comes up:**
+- *Loosen the constraint* (e.g. `std::convertible_to`): only helps if the new return type converts to `std::unordered_map`, and that conversion would copy every resting order on each comparison.
+- *Compare a normalized form*: each book's orders are converted to one common, deterministic form, such as a `std::vector<RestingOrder>` sorted by id, by a free function overloaded per book type. The concept then requires only that this conversion exists, and the harness compares the results. This decouples the harness from either book's storage.
+- *Change `OrderBook::orders()` itself* to return a type-independent view or range: affects the public API, so it should be decided with the Phase 5 design rather than for the tests' sake.

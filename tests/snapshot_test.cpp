@@ -2,7 +2,6 @@
 #include <string_view>
 #include "common/order_flow_gen.hpp"
 #include "common/reference_book.hpp"
-#include "topaz/order_book.hpp"
 
 #include <gtest/gtest.h>
 
@@ -11,7 +10,7 @@
 using namespace tpz::test;
 using tpz::Request;
 
-inline bool update_mode() {
+static bool update_mode() {
   const char* v = std::getenv("TPZ_UPDATE_SNAPSHOT");
   return v != nullptr && std::string_view(v) == "1";
 }
@@ -23,6 +22,7 @@ TEST(SnapshotTest, Run) {
   if (update_mode()) {
     ReferenceBook book;
     create_snapshot(book, order_flow, golden_dir);
+    GTEST_SKIP() << "snapshot test ran in update mode";
   }
   else {
     ReferenceBook book;
