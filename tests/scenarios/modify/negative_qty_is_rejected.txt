@@ -1,0 +1,5 @@
+@book deep
+
+> MODIFY 1 -5 @ 100
+| REJECTED MODIFY 1 -5 @ 100 INVALID QTY
+? unchanged

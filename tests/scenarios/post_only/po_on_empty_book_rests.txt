@@ -1,0 +1,5 @@
+@book empty
+
+> BUY 5 @ 100 PO
+| ACCEPTED 1 BUY 5 @ 100
+? order 1 BID 5 @ 100

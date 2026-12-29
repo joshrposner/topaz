@@ -1,0 +1,6 @@
+@book deep
+
+> MODIFY 1 5 @ 99
+| MODIFIED 1 5 @ 100 -> 5 @ 99
+? order 1 BID 5 @ 99
+? levels BID 100x10 99x15 98x20

@@ -105,6 +105,15 @@ void OrderBook::cancel(Cancel c, std::vector<Event>* out) {
 
 // Responsible only for emission of `Rejected` or `Modified`
 void OrderBook::modify(Modify m, std::vector<Event>* out) {
+  if (m.new_price <= Price(0)) {
+    emit(out, Rejected(m, Rejected::Reason::InvalidPrice));
+    return;
+  }
+  if (m.new_qty <= Qty(0)) {
+    emit(out, Rejected(m, Rejected::Reason::InvalidQty));
+    return;
+  }
+
   auto it = orders_.find(m.id);
 
   if (it == orders_.end()) {
@@ -139,6 +148,21 @@ void OrderBook::modify(Modify m, std::vector<Event>* out) {
   else { // keeps time priority
     emit(out, Modified(m.id, order.price, m.new_price, order.qty, m.new_qty));
     order.qty = m.new_qty;
+  }
+
+  order.qty = sweep(order.id, order.side, order.price, order.qty, out);
+  if (order.qty == Qty(0)) {
+    // order was fulfilled but still rests at qty 0
+    switch (order.side) {
+      case Side::Ask:
+        remove_from_level(sell_orders_, order.price, order.id);
+        break;
+      case Side::Bid:
+        remove_from_level(buy_orders_, order.price, order.id);
+        break;
+    }
+
+    orders_.erase(it);
   }
 }
 

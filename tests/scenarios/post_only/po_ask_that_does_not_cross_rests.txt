@@ -1,0 +1,5 @@
+@book spread
+
+> SELL 5 @ 100 PO
+| ACCEPTED 3 SELL 5 @ 100
+? order 3 ASK 5 @ 100

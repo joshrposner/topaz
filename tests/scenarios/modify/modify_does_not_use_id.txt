@@ -1,0 +1,6 @@
+@book spread
+
+> MODIFY 1 5 @ 99
+| MODIFIED 1 10 @ 99 -> 5 @ 99
+> BUY 1 @ 98
+| ACCEPTED 3 BUY 1 @ 98

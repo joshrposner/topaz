@@ -1,9 +1,9 @@
 #pragma once
 
-// Reference implementation of the order book: a frozen copy of the Phase 1
-// naive `tpz::OrderBook` (src/order_book.cpp, src/match.cpp). Used as the
-// trusted side of differential tests. Do not optimize or refactor this; its
-// only job is to keep behaving exactly like the Phase 1 book.
+// Reference implementation of the order book: a frozen copy of the naive
+// `tpz::OrderBook` (src/order_book.cpp, src/match.cpp), including post-only and
+// modify. Used as the trusted side of differential tests. Do not optimize or
+// refactor this; its only job is to keep behaving exactly like the naive book.
 
 #include <algorithm>
 #include <functional>
@@ -84,6 +84,14 @@ bool can_fulfill_book(Book& book,
 }
 
 template <class Book>
+bool any_fill_book(Book& book, Side side, Price limit) {
+  for (auto [price, ids] : book) {
+    return !crosses(side, price, limit);
+  }
+  return false;
+}
+
+template <class Book>
 Qty sweep_book(Book& book, std::unordered_map<OrderId, RestingOrder>& orders,
                OrderId id, Side side, Price limit, Qty qty,
                std::vector<Event>* out) {
@@ -139,13 +147,15 @@ class ReferenceBook {
 
   void submit(Request request) {
     std::visit(VisitHelper([&](auto order) { dispatch(order, nullptr); },
-                           [&](Cancel c) { cancel(c, nullptr); }),
+                           [&](Cancel c) { cancel(c, nullptr); },
+                           [&](Modify m) { modify(m, nullptr); }),
                request);
   }
 
   void submit(Request request, std::vector<Event>& out) {
     std::visit(VisitHelper([&](auto order) { dispatch(order, &out); },
-                           [&](Cancel c) { cancel(c, &out); }),
+                           [&](Cancel c) { cancel(c, &out); },
+                           [&](Modify m) { modify(m, &out); }),
                request);
   }
 
@@ -195,6 +205,69 @@ class ReferenceBook {
     emit(out, Canceled(order.id));
   }
 
+  void modify(Modify m, std::vector<Event>* out) {
+    if (m.new_price <= Price(0)) {
+      emit(out, Rejected(m, Rejected::Reason::InvalidPrice));
+      return;
+    }
+    if (m.new_qty <= Qty(0)) {
+      emit(out, Rejected(m, Rejected::Reason::InvalidQty));
+      return;
+    }
+
+    auto it = orders_.find(m.id);
+
+    if (it == orders_.end()) {
+      emit(out, Rejected(m, Rejected::Reason::OrderIdNotFound));
+      return;
+    }
+
+    RestingOrder& order = it->second;
+
+    if (m.new_price != order.price || m.new_qty > order.qty) {
+      emit(out, Modified(m.id, order.price, m.new_price, order.qty, m.new_qty));
+
+      switch (order.side) {
+        case Side::Ask:
+          reference_detail::remove_from_level(sell_orders_, order.price,
+                                              order.id);
+          order.price = m.new_price;
+          order.qty = m.new_qty;
+          sell_orders_[order.price].push_back(order.id);
+          break;
+        case Side::Bid:
+          reference_detail::remove_from_level(buy_orders_, order.price,
+                                              order.id);
+          order.price = m.new_price;
+          order.qty = m.new_qty;
+          buy_orders_[order.price].push_back(order.id);
+          break;
+      }
+    } else if (m.new_qty == order.qty) {
+      emit(out, Rejected(m, Rejected::Reason::ModifyNoChanges));
+      return;
+    } else {
+      emit(out, Modified(m.id, order.price, m.new_price, order.qty, m.new_qty));
+      order.qty = m.new_qty;
+    }
+
+    order.qty = sweep(order.id, order.side, order.price, order.qty, out);
+    if (order.qty == Qty(0)) {
+      switch (order.side) {
+        case Side::Ask:
+          reference_detail::remove_from_level(sell_orders_, order.price,
+                                              order.id);
+          break;
+        case Side::Bid:
+          reference_detail::remove_from_level(buy_orders_, order.price,
+                                              order.id);
+          break;
+      }
+
+      orders_.erase(it);
+    }
+  }
+
   void dispatch(NewLimit order, std::vector<Event>* out) {
     if (order.qty <= Qty(0)) {
       emit(out, Rejected(order, Rejected::Reason::InvalidQty));
@@ -205,26 +278,66 @@ class ReferenceBook {
       return;
     }
 
-    OrderId id = gen_id();
-    emit(out, Accepted(id, order));
-
     switch (order.tif) {
       case Tif::GoodTilCancel: {
+        OrderId id = gen_id();
+        emit(out, Accepted(id, order));
         Qty rem = sweep(id, order.side, order.price, order.qty, out);
         rest(id, order.side, order.price, rem);
         break;
       }
       case Tif::ImmediateOrCancel: {
+        OrderId id = gen_id();
+        emit(out, Accepted(id, order));
         Qty rem = sweep(id, order.side, order.price, order.qty, out);
         if (rem > Qty(0)) emit(out, Canceled(id));
         break;
       }
       case Tif::FillOrKill: {
+        OrderId id = gen_id();
+        emit(out, Accepted(id, order));
         if (!can_fulfill(order.side, order.price, order.qty)) {
           emit(out, Canceled(id));
           break;
         }
         sweep(id, order.side, order.price, order.qty, out);
+        break;
+      }
+      case Tif::PostOnly: {
+        if (any_fill(order.side, order.price))
+          emit(out, Rejected(order, Rejected::Reason::PostOnlyFills));
+        else
+          dispatch(NewLimit(order.side, order.price, order.qty,
+                            Tif::GoodTilCancel),
+                   out);
+        break;
+      }
+      case Tif::SmartPostOnly: {
+        if (any_fill(order.side, order.price)) {
+          switch (order.side) {
+            case Side::Ask: {
+              auto entry = buy_orders_.begin();
+              TPZ_ASSERT(entry != buy_orders_.end());
+              Price best_bid = entry->first;
+              dispatch(NewLimit(order.side, best_bid + Price(1), order.qty,
+                                Tif::GoodTilCancel),
+                       out);
+              break;
+            }
+            case Side::Bid: {
+              auto entry = sell_orders_.begin();
+              TPZ_ASSERT(entry != sell_orders_.end());
+              Price best_ask = entry->first;
+              dispatch(NewLimit(order.side, best_ask - Price(1), order.qty,
+                                Tif::GoodTilCancel),
+                       out);
+              break;
+            }
+          }
+        } else
+          dispatch(NewLimit(order.side, order.price, order.qty,
+                            Tif::GoodTilCancel),
+                   out);
         break;
       }
     }
@@ -273,6 +386,16 @@ class ReferenceBook {
       case Side::Bid:
         return reference_detail::can_fulfill_book(sell_orders_, orders_, side,
                                                   limit, qty);
+    }
+    std::unreachable();
+  }
+
+  bool any_fill(Side side, Price limit) {
+    switch (side) {
+      case Side::Ask:
+        return reference_detail::any_fill_book(buy_orders_, side, limit);
+      case Side::Bid:
+        return reference_detail::any_fill_book(sell_orders_, side, limit);
     }
     std::unreachable();
   }

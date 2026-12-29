@@ -28,6 +28,10 @@ inline std::ostream& operator<<(std::ostream& os, Tif tif) {
       return os << "IOC";
     case Tif::FillOrKill:
       return os << "FOK";
+    case Tif::PostOnly:
+      return os << "PO";
+    case Tif::SmartPostOnly:
+      return os << "SPO";
   }
   return os << "Tif(" << std::to_underlying(tif) << ')';
 }
@@ -53,6 +57,11 @@ inline std::ostream& operator<<(std::ostream& os, const NewMarket& o) {
 
 inline std::ostream& operator<<(std::ostream& os, const Cancel& c) {
   return os << "Cancel{#" << c.id << '}';
+}
+
+inline std::ostream& operator<<(std::ostream& os, const Modify& m) {
+  return os << "Modify{#" << m.id << ' ' << m.new_qty << " @ " << m.new_price
+            << '}';
 }
 
 inline std::ostream& operator<<(std::ostream& os, const Request& r) {
@@ -86,6 +95,11 @@ inline std::ostream& operator<<(std::ostream& os, const Canceled& e) {
   return os << "Canceled{#" << e.id << '}';
 }
 
+inline std::ostream& operator<<(std::ostream& os, const Modified& e) {
+  return os << "Modified{#" << e.id << ' ' << e.old_qty << " @ " << e.old_price
+            << " -> " << e.new_qty << " @ " << e.new_price << '}';
+}
+
 inline std::ostream& operator<<(std::ostream& os, Rejected::Reason reason) {
   switch (reason) {
     case Rejected::Reason::InvalidQty:
@@ -94,6 +108,10 @@ inline std::ostream& operator<<(std::ostream& os, Rejected::Reason reason) {
       return os << "InvalidPrice";
     case Rejected::Reason::OrderIdNotFound:
       return os << "OrderIdNotFound";
+    case Rejected::Reason::ModifyNoChanges:
+      return os << "ModifyNoChanges";
+    case Rejected::Reason::PostOnlyFills:
+      return os << "PostOnlyFills";
   }
   return os << "Reason(" << std::to_underlying(reason) << ')';
 }

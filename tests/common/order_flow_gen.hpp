@@ -14,15 +14,18 @@ namespace tpz::test {
 
 struct OrderFlowWeights {
   int cancel = 10;
+  int modify = 2;
   int market_ioc = 4;
   int market_fok = 1;
-  int limit_gtc = 65;
+  int limit_gtc = 60;
   int limit_ioc = 10;
   int limit_fok = 10;
+  int limit_po = 2;
+  int limit_spo = 1;
 
-  constexpr int total() const { return cancel + market_ioc + market_fok + limit_gtc + limit_ioc + limit_fok; }
+  constexpr int total() const { return cancel + modify + market() + limit(); }
   constexpr int market() const { return market_ioc + market_fok; }
-  constexpr int limit() const { return limit_gtc + limit_ioc + limit_fok; }
+  constexpr int limit() const { return limit_gtc + limit_ioc + limit_fok + limit_po + limit_spo; }
 };
 
 struct OrderFlowConfig {
@@ -56,14 +59,25 @@ inline MarketTif rand_market_tif(const OrderFlowConfig& cfg, SplitMix64& g) {
 }
 
 inline Tif rand_tif(const OrderFlowConfig& cfg, SplitMix64& g) {
-  int r = int(UniformInt(0, cfg.weights.limit())(g));
-  if (r < cfg.weights.limit_gtc) return Tif::GoodTilCancel;
-  else if (r < cfg.weights.limit_gtc + cfg.weights.limit_ioc) return Tif::ImmediateOrCancel;
-  else return Tif::FillOrKill;
+  const OrderFlowWeights& w = cfg.weights;
+  int r = int(UniformInt(0, w.limit())(g));
+  if (r < w.limit_gtc) return Tif::GoodTilCancel;
+  else if (r < w.limit_gtc + w.limit_ioc) return Tif::ImmediateOrCancel;
+  else if (r < w.limit_gtc + w.limit_ioc + w.limit_fok) return Tif::FillOrKill;
+  else if (r < w.limit_gtc + w.limit_ioc + w.limit_fok + w.limit_po) return Tif::PostOnly;
+  else return Tif::SmartPostOnly;
 }
 
 inline Cancel gen_cancel(std::size_t iteration, SplitMix64& g) {
   return Cancel(rand_id(iteration, g));
+}
+
+inline Modify gen_modify(const OrderFlowConfig& cfg, std::size_t iteration, SplitMix64& g) {
+  // line-by-line to ensure determinism between different compilers
+  OrderId id = rand_id(iteration, g);
+  Price price = rand_price(cfg, g);
+  Qty qty = rand_qty(cfg, g);
+  return Modify(id, price, qty);
 }
 
 inline NewMarket gen_market(const OrderFlowConfig& cfg, SplitMix64& g) {
@@ -85,8 +99,10 @@ inline NewLimit gen_limit(const OrderFlowConfig& cfg, SplitMix64& g) {
 
 inline Request gen_request(const OrderFlowConfig& cfg, std::size_t iteration, SplitMix64& g) {
   int r = int(UniformInt(0, cfg.weights.total())(g));
-  if (r < cfg.weights.cancel) return gen_cancel(iteration, g);
-  else if (r < cfg.weights.cancel + cfg.weights.market()) return gen_market(cfg, g);
+  const OrderFlowWeights& w = cfg.weights;
+  if (r < w.cancel) return gen_cancel(iteration, g);
+  else if (r < w.cancel + w.modify) return gen_modify(cfg, iteration, g);
+  else if (r < w.cancel + w.modify + w.market()) return gen_market(cfg, g);
   else return gen_limit(cfg, g);
 }
 

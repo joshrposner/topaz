@@ -6,8 +6,8 @@
 
 namespace tpz {
 
-// Responsible only for emission of `Rejected`/`Accepted`, `Canceled` for
-// IOC/FOK, and `Modified` for smart post-only (`PostOnly::Reprice`)
+// Responsible only for emission of `Rejected`/`Accepted` and `Canceled` for
+// IOC/FOK. Post-only orders that pass their check are re-dispatched as GTC.
 void OrderBook::dispatch(NewLimit order, std::vector<Event>* out) {
   if (order.qty <= Qty(0)) {
     emit(out, Rejected(order, Rejected::Reason::InvalidQty));
@@ -18,65 +18,62 @@ void OrderBook::dispatch(NewLimit order, std::vector<Event>* out) {
     return;
   }
 
-  OrderId id = gen_id();
-
-  switch (order.post_only) {
-    case PostOnly::Off: {
-    emit(out, Accepted(id, order));
-      switch (order.tif) {
-        case Tif::GoodTilCancel: {
-          Qty rem = sweep(id, order.side, order.price, order.qty, out);
-          rest(id, order.side, order.price, rem);
-          break;
-        }
-        case Tif::ImmediateOrCancel: {
-          Qty rem = sweep(id, order.side, order.price, order.qty, out);
-          if (rem > Qty(0)) emit(out, Canceled(id));
-          break;
-        }
-        case Tif::FillOrKill: {
-          if (!can_fulfill(order.side, order.price, order.qty)) {
-            emit(out, Canceled(id));
-            break;
-          }
-          sweep(id, order.side, order.price, order.qty, out);
-          break;
-        }
-      }
+  switch (order.tif) {
+    case Tif::GoodTilCancel: {
+      OrderId id = gen_id();
+      emit(out, Accepted(id, order));
+      Qty rem = sweep(id, order.side, order.price, order.qty, out);
+      rest(id, order.side, order.price, rem);
       break;
     }
-    case PostOnly::Reject: {
+    case Tif::ImmediateOrCancel: {
+      OrderId id = gen_id();
+      emit(out, Accepted(id, order));
+      Qty rem = sweep(id, order.side, order.price, order.qty, out);
+      if (rem > Qty(0)) emit(out, Canceled(id));
+      break;
+    }
+    case Tif::FillOrKill: {
+      OrderId id = gen_id();
+      emit(out, Accepted(id, order));
+      if (!can_fulfill(order.side, order.price, order.qty)) {
+        emit(out, Canceled(id));
+        break;
+      }
+      sweep(id, order.side, order.price, order.qty, out);
+      break;
+    }
+    case Tif::PostOnly: {
       if (any_fill(order.side, order.price))
         emit(out, Rejected(order, Rejected::Reason::PostOnlyFills));
       else
-        dispatch(NewLimit(order.side, order.price, order.qty, Tif::GoodTilCancel, PostOnly::Off), out);
+        dispatch(NewLimit(order.side, order.price, order.qty, Tif::GoodTilCancel), out);
       break;
     }
-    case PostOnly::Reprice: {
+    case Tif::SmartPostOnly: {
       if (any_fill(order.side, order.price)) {
         switch (order.side) {
           case Side::Ask: {
             auto entry = buy_orders_.begin();
             TPZ_ASSERT(entry != buy_orders_.end()); // this would be an internal error
             Price best_bid = entry->first;
-            dispatch(NewLimit(order.side, best_bid + Price(1), order.qty, Tif::GoodTilCancel, PostOnly::Off), out);
+            dispatch(NewLimit(order.side, best_bid + Price(1), order.qty, Tif::GoodTilCancel), out);
             break;
           }
           case Side::Bid: {
             auto entry = sell_orders_.begin();
             TPZ_ASSERT(entry != sell_orders_.end()); // this would be an internal error
             Price best_ask = entry->first;
-            dispatch(NewLimit(order.side, best_ask - Price(1), order.qty, Tif::GoodTilCancel, PostOnly::Off), out);
+            dispatch(NewLimit(order.side, best_ask - Price(1), order.qty, Tif::GoodTilCancel), out);
             break;
           }
         }
       }
       else
-        dispatch(NewLimit(order.side, order.price, order.qty, Tif::GoodTilCancel, PostOnly::Off), out);
+        dispatch(NewLimit(order.side, order.price, order.qty, Tif::GoodTilCancel), out);
       break;
     }
   }
-  
 }
 
 // Responsible only for emission of `Rejected`/`Accepted` and `Canceled` for

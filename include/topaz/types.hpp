@@ -85,6 +85,10 @@ enum class Side {
 
 /// @brief Time in force for a limit order: what happens when it does not fill
 /// on arrival.
+///
+/// The post-only values are strictly execution instructions rather than times
+/// in force, but post-only is only valid with GTC semantics, so folding them in
+/// here keeps invalid combinations (post-only IOC/FOK) unrepresentable.
 enum class Tif {
   /// Fill what is possible now; the remainder rests on the book until filled or
   /// cancelled.
@@ -93,6 +97,12 @@ enum class Tif {
   ImmediateOrCancel,
   /// Fill the entire quantity now, or cancel the whole order with no fills.
   FillOrKill,
+  /// Post-only: rest like GTC, but reject the whole order if it would trade on
+  /// arrival.
+  PostOnly,
+  /// Smart post-only: rest like GTC; if it would trade on arrival, reprice it
+  /// to one tick inside the best opposite price so that it rests instead.
+  SmartPostOnly,
 };
 
 /// @brief Time in force for a market order. Same meanings as the matching Tif
@@ -111,20 +121,6 @@ enum class MarketTif {
   FillOrKill,
 };
 
-/// @brief Post-only behavior for a limit order: to ensure that an order would
-/// rest (act as a maker) instead of trading immediately.
-///
-/// If not `Off`, overrides TIF and behaves like GTC.
-enum class PostOnly {
-  Off, ///< Normal behavior, immediate trade allowed. Respects TIF.
-  /// Reject if the order matches immediately. Overrides TIF to GTC.
-  Reject,
-  /// Smart post-only: if the order matches immediately, reprice it to one
-  /// tick worse than the best price on the market so that it rests.
-  /// Overrides TIF to GTC.
-  Reprice,
-};
-
 /// @brief Request to submit a limit order.
 ///
 /// Matches only at @c price or better: at or below @c price for a bid, at or
@@ -134,7 +130,6 @@ struct NewLimit {
   Price price;  ///< Worst acceptable price.
   Qty qty;
   Tif tif;
-  PostOnly post_only;
 
   friend bool operator==(const NewLimit&, const NewLimit&) = default;
 };

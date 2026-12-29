@@ -1,0 +1,5 @@
+@book spread
+
+> BUY 5 @ 101 PO
+| REJECTED BUY 5 @ 101 PO POST-ONLY WOULD FILL
+? unchanged

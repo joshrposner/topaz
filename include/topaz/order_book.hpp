@@ -43,32 +43,32 @@ class OrderBook {
 
   OrderId next_id_;
 
-  /// Helper to cancel an order. Called by `submit`.
+  /// Helper to cancel an order.
   void cancel(Cancel c, std::vector<Event>* out);
 
-  /// Helper to modify an order. Called by `submit`.
+  /// Helper to modify an order.
   void modify(Modify m, std::vector<Event>* out);
 
-  /// Helper to match an order. Called by `submit`.
+  /// Helper to match an order.
   void dispatch(NewLimit order, std::vector<Event>* out);
 
-  /// Helper to match an order. Called by `submit`.
+  /// Helper to match an order.
   void dispatch(NewMarket order, std::vector<Event>* out);
 
-  // Helper to generate an ID for a new order. Called by `dispatch`.
+  // Helper to generate an ID for a new order.
   [[nodiscard]] OrderId gen_id();
 
-  /// Helper to match a fill-or-kill order. Called by `dispatch`.
+  /// Helper to match a fill-or-kill order.
   bool can_fulfill(Side side, Price limit, Qty qty);
 
   /// Helper to reject/reprice post-only orders.
   bool any_fill(Side side, Price limit);
 
-  /// Helper to match an order. Called by `dispatch`.
+  /// Helper to match an order.
   Qty sweep(OrderId id, Side side, Price limit, Qty qty,
             std::vector<Event>* out);
 
-  /// Helper to rest the remainder of an order. Called by `dispatch`.
+  /// Helper to rest the remainder of an order.
   void rest(OrderId id, Side side, Price price, Qty rem);
 
   /// Helper to emit events. Called by other helpers.

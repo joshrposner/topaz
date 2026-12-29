@@ -90,6 +90,12 @@ inline Side parse_book_side(Tokens& t) {
 inline Request parse_request(Tokens& t) {
   std::string_view first = t.next();
   if (first == "CANCEL") return Cancel(t.next_int<OrderId>());
+  if (first == "MODIFY") {
+    OrderId id = t.next_int<OrderId>();
+    Qty qty = t.next_int<Qty>();
+    t.expect("@");
+    return Modify(id, t.next_int<Price>(), qty);
+  }
 
   Side side{};
   if (first == "BUY") {
@@ -124,6 +130,12 @@ inline Request parse_request(Tokens& t) {
     } else if (t.peek() == "FOK") {
       t.next();
       tif = Tif::FillOrKill;
+    } else if (t.peek() == "PO") {
+      t.next();
+      tif = Tif::PostOnly;
+    } else if (t.peek() == "SPO") {
+      t.next();
+      tif = Tif::SmartPostOnly;
     }
     return NewLimit(side, price, qty, tif);
   }
@@ -141,6 +153,15 @@ inline Rejected::Reason parse_reason(Tokens& t) {
   if (tok == "NOT") {
     t.expect("FOUND");
     return Rejected::Reason::OrderIdNotFound;
+  }
+  if (tok == "NO") {
+    t.expect("CHANGES");
+    return Rejected::Reason::ModifyNoChanges;
+  }
+  if (tok == "POST-ONLY") {
+    t.expect("WOULD");
+    t.expect("FILL");
+    return Rejected::Reason::PostOnlyFills;
   }
   t.fail(std::format("unknown rejection reason starting \"{}\"", tok));
 }
@@ -160,6 +181,17 @@ inline Event parse_event(Tokens& t) {
   }
   if (kind == "FULFILLED") return Fulfilled(t.next_int<OrderId>());
   if (kind == "CANCELED") return Canceled(t.next_int<OrderId>());
+  if (kind == "MODIFIED") {
+    OrderId id = t.next_int<OrderId>();
+    Qty old_qty = t.next_int<Qty>();
+    t.expect("@");
+    Price old_price = t.next_int<Price>();
+    t.expect("->");
+    Qty new_qty = t.next_int<Qty>();
+    t.expect("@");
+    Price new_price = t.next_int<Price>();
+    return Modified(id, old_price, new_price, old_qty, new_qty);
+  }
   if (kind == "REJECTED") {
     Request request = parse_request(t);
     return Rejected(request, parse_reason(t));

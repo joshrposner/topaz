@@ -1,0 +1,11 @@
+@book deep
+
+> MODIFY 1 5 @ 100
+| REJECTED MODIFY 1 5 @ 100 NO CHANGES
+? unchanged
+# #1 is still first at 100
+> SELL 3 @ 100
+| ACCEPTED 9 SELL 3 @ 100
+| FILLED 9 ASK 3 @ 100
+| FILLED 1 BID 3 @ 100
+| FULFILLED 9

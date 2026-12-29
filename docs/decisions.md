@@ -182,6 +182,67 @@ Checking quantity first is arbitrary but fixed, so the output stays deterministi
 - *Reuse `InvalidQty`, or a single generic `InvalidOrder` reason*: one fewer enum value, but the rejection would no longer say what was wrong.
 - *A precondition (`TPZ_ASSERT`)*: in Release builds a failed `TPZ_ASSERT` is undefined behaviour, and prices will come from clients over `tpz::net`. Same reasoning as for market + GTC above.
 
+### Post-only is two `Tif` values, not a separate field (2026-12-29)
+
+**Decision:** Post-only is expressed as two more `Tif` values: `Tif::PostOnly` (reject if it would trade) and `Tif::SmartPostOnly` (reprice so it rests). `NewLimit` has no separate post-only field, and there is no "post-only but not GTC" rejection reason.
+
+**Reasoning:** Strictly speaking, post-only isn't a time in force. TIF answers how long the unfilled part may live, and post-only answers whether the order may trade on arrival. FIX treats it as an execution instruction (ExecInst = 6, "participate don't initiate"), not a TimeInForce value. But post-only orders are meant to rest, so they only make sense with GTC behaviour. With a separate field, the two choices form 9 combinations, of which only 5 are valid (GTC/IOC/FOK, GTC + post-only, GTC + smart post-only). The other 4 would need a runtime rejection. Putting post-only into `Tif` makes those 4 impossible to write, which is the same rule that gave market orders their own `MarketTif` with no GTC ("Market orders use `MarketTif`", above). It also fits how `dispatch` works: post-only is a check before the order is accepted, like FOK's `can_fulfill`, so it belongs among the TIF cases around `sweep`. Some venues do the same (Binance futures' `GTX`, "good till crossing"; Hyperliquid's `Alo`, "add liquidity only").
+
+**Revisit if:** DAY or GTD time in force is added. Post-only DAY is a common real order, so post-only would then be valid with more than one TIF, and folding it into `Tif` would multiply values (`PostOnlyDay`, `SmartPostOnlyGtd`, ...). At that point a separate field grows by adding instead of multiplying, and should come back.
+
+**Alternatives considered:**
+- *A separate `PostOnly` field on `NewLimit`* (`Off` / `Reject` / `Reprice`), with non-GTC combinations rejected as `Rejected::Reason::InvalidTif`: the first implementation did this. It describes the concept more accurately and matches FIX, but needs a runtime check and a rejection reason for combinations that can never be valid.
+- *A separate field that silently overrides the TIF to GTC*: hides the client's mistake and rests an order the client said shouldn't rest.
+- *A separate `NewPostOnly` request*: the same fields as `NewLimit`, plus another `std::visit` case everywhere.
+
+### Accepted post-only orders run as plain GTC limits (2026-12-29)
+
+**Decision:** `dispatch(NewLimit)` first checks, without changing the book, whether the order would trade (`any_fill`: does the best opposite price cross the limit?).
+- `Tif::PostOnly`: if it would trade, reject it with `Rejected::Reason::PostOnlyFills`.
+- `Tif::SmartPostOnly`: if it would trade, move its price one tick inside the best opposite price (best ask − 1 for a bid, best bid + 1 for an ask).
+
+In every other case, the order is dispatched again as a plain GTC limit at its final price. It then goes through the normal `Accepted` and rest path. `Accepted` carries that plain limit, at the repriced price for a smart post-only, not the original request. An id is assigned only on that second dispatch, so a rejected post-only order doesn't use one.
+
+**Reasoning:** Once an order passes the post-only check, it can't trade, so it behaves exactly like a GTC limit at its final price. Running it through the same path means there's no second copy of the accept and rest code. `Accepted` describes the order as it now rests on the book. For a smart post-only, that's what the client needs to know: the price it actually got. Assigning the id only when the order is accepted keeps the existing rule that ids count accepted orders only ("The book assigns order ids", above). Checking before changing the book is the same approach as FOK's `can_fulfill`.
+
+Expected cost: one read of the best opposite level per post-only order, plus one extra call to `dispatch`. Other limit orders pay nothing extra, since post-only is just two more cases in the existing TIF `switch`. Not measured. Phase 4's baseline will include it.
+
+**Alternatives considered:**
+- *`Accepted` echoes the original request* (still tagged `PO`/`SPO`, at the requested price): a smart post-only's `Accepted` would then show a price the order isn't resting at.
+- *Emit `Modified` after `Accepted` for a repriced smart post-only*: the first version's comment described this. The order never rested at the requested price, so a "modified" event would describe a change that never happened.
+- *Reprice to join the best price on its own side*: also rests without trading, but can land much further from the market than "one tick inside the best opposite price", which is the conventional smart post-only behaviour.
+
+### Modify priority rules (2026-12-29)
+
+**Decision:** `Modify{id, new_price, new_qty}` changes a resting order in place and keeps its id. It emits `Modified{id, old_price, new_price, old_qty, new_qty}`, and never `Accepted`.
+- A price change, or a quantity increase, **loses time priority**: the order leaves its level and joins the back of the level at the new price. Changing the price and then changing it back also puts the order at the back.
+- A quantity decrease at the same price **keeps time priority**: the quantity is updated where the order already sits.
+- The same price and quantity is rejected with `Rejected::Reason::ModifyNoChanges`. An unknown or already-gone id is rejected with `OrderIdNotFound`.
+- "Old quantity" means the remaining quantity, so on a partially filled order an increase or decrease is measured from what's left.
+
+**Reasoning:** These are the common exchange rules. Raising the quantity at the same place in the queue would let a trader claim more of the liquidity at that price ahead of everyone who arrived later. That's the same unfairness as cutting in line, so it costs the order its place. Lowering the quantity only gives up part of the order's claim, which harms nobody behind it, and makers shouldn't be penalised for reducing risk. A new price is a new queue, so the order goes to the back. Moving away and back again would otherwise be a way to jump the queue. Rejecting a modify that changes nothing tells the client nothing happened, instead of emitting a `Modified` event that describes no change.
+
+**Alternatives considered:**
+- *Every modify loses priority* (pure cancel/replace): simpler, but penalises traders for reducing size.
+- *Cancel/replace with a new id*: matches some venues, but clients must track a new id, and the `Modified` event can't link the old and new orders without another field.
+- *A no-change modify succeeds as a no-op*: the event stream would contain `Modified` events where old and new are the same.
+
+### A modify that crosses trades immediately; invalid values are rejected (2026-12-29)
+
+**Decision:** After a successful modify, the order sweeps the opposite side using its existing id, exactly like an incoming GTC limit order. `MODIFIED` comes first, followed by the `Filled`/`Fulfilled` events. Any remainder rests at the new price. An order that fills completely is removed from the book.
+
+A new price of 0 or less is rejected as `InvalidPrice`, and a new quantity of 0 or less as `InvalidQty`. Both checks run before the id lookup, with the price checked first.
+
+**Reasoning:** The book must never be crossed. The invariant checker requires best bid < best ask, and a crossed resting order would trade as soon as anything touched it anyway. Trading right away, at the resting orders' prices, is what an incoming order at the new price would do, so the existing `sweep` handles it with no new matching code. Invalid values are rejected for the same reasons as on `NewLimit` (see "Limit orders with a price of 0 or less are rejected"). Validating before the lookup means a malformed modify is reported as malformed whether or not the id exists.
+
+The order of checks here (price before quantity) is the reverse of `NewLimit` (quantity before price). No scenario fixes which one wins when a modify has both a bad price and a bad quantity. If that order matters, it should get a scenario like `invalid_qty_is_reported_before_invalid_price.txt`.
+
+Expected cost: every successful modify calls `sweep`. That returns after checking a single level when the new price doesn't cross. Not measured.
+
+**Alternatives considered:**
+- *Reject a modify that would cross* (post-only style): the book stays uncrossed, but a client who wants to trade has to cancel and resubmit, which loses the id.
+- *Leave the crossed order resting*: breaks the book invariants.
+
 ## Namespaces
 
 ### The core engine lives directly in `tpz` and `include/topaz/`; `dsa` and `net` are sub-namespaces and subdirectories (2026-11-07)
@@ -316,6 +377,8 @@ The range covers every id the book could have assigned by request i, since at mo
 - *Keep it in the library under another name*: the GUI and benchmarks could use it too (e.g. to benchmark naive vs optimized), but it would ship test-only code with the library. Easy to move later if Phase 4/5 benchmarks want it.
 - *Rely on the golden file alone*: no second copy to maintain, but only the recorded stream is ever checked.
 
+*Update (2026-12-29):* through Phase 3 the reference book was kept in step with `OrderBook` by copying each new behaviour (post-only, modify, their fixes, and moving post-only into `Tif`) into it. It is frozen from the start of Phase 5, when `OrderBook` starts being rewritten. Because each change was copied rather than written independently, the differential test only checks that the two books agree. Whether the behaviour is correct is checked by the scenarios and the golden file.
+
 ### Tests use concrete book types; only the snapshot and differential helpers are generic (2026-12-28)
 
 **Decision:** There is no project-wide "any book" concept. Each test uses the book it is about: scenario and order-flow tests use `OrderBook`, the snapshot test uses `ReferenceBook`, and the differential test uses both. Only `create_snapshot` and `run_differential` are templates, constrained by a small `Book` concept (`tests/common/book_concept.hpp`) that requires `submit(Request, std::vector<Event>&)`, `orders()` returning `const std::unordered_map<OrderId, RestingOrder>&`, and `levels(Side)` returning `std::vector<Level>`.
@@ -360,3 +423,16 @@ The comparison stops at the first mismatching line, since one diverging request 
 - *Loosen the constraint* (e.g. `std::convertible_to`): only helps if the new return type converts to `std::unordered_map`, and that conversion would copy every resting order on each comparison.
 - *Compare a normalized form*: each book's orders are converted to one common, deterministic form, such as a `std::vector<RestingOrder>` sorted by id, by a free function overloaded per book type. The concept then requires only that this conversion exists, and the harness compares the results. This decouples the harness from either book's storage.
 - *Change `OrderBook::orders()` itself* to return a type-independent view or range: affects the public API, so it should be decided with the Phase 5 design rather than for the tests' sake.
+
+### The order-flow generator includes modify and post-only at small weights (2026-12-29)
+
+**Decision:** The default weights add `modify = 2`, `limit_po = 2` and `limit_spo = 1`. Those 5 points come out of `limit_gtc`, which drops from 65 to 60, so the total stays 100.
+- A modify draws its id the same way a cancel does (any id seen so far), and its price and quantity the same way a limit order does. So some modifies hit dead ids, and some have quantity 0.
+- Post-only orders are limit orders whose TIF comes out as `PostOnly` or `SmartPostOnly`, because `limit_po` and `limit_spo` are TIF weights alongside `limit_gtc`, `limit_ioc` and `limit_fok`.
+
+Changing the generator changes the seed-0 stream, so the golden snapshot has to be regenerated after any change to the weights or to how values are drawn.
+
+**Reasoning:** The new paths need to show up in the differential and snapshot streams, but at low rates. Otherwise they would crowd out the matching and resting that most bugs involve. Reusing the existing id, price and quantity draws keeps the generator simple and keeps its known coverage: success and rejection paths both happen.
+
+**Alternatives considered:**
+- *Modifies aimed at live orders*: same trade-off as for cancels ("Generated cancels target any id seen so far"). It would need the generator to track book state.

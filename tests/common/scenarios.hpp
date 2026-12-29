@@ -15,9 +15,10 @@
 //   ? levels SIDE [PRICExQTY]...  levels(SIDE) is exactly this, best first
 //   ? unchanged                   the book still matches the starting @book
 //
-// Requests: BUY|SELL QTY @ PRICE [GTC|IOC|FOK], BUY|SELL QTY MARKET [IOC|FOK],
-// CANCEL ID. Events use repr() syntax. `?` checks run against the book as it
-// is after every request above them.
+// Requests: BUY|SELL QTY @ PRICE [GTC|IOC|FOK|PO|SPO],
+// BUY|SELL QTY MARKET [IOC|FOK], CANCEL ID, MODIFY ID QTY @ PRICE. Events use
+// repr() syntax. `?` checks run against the book as it is after every request
+// above them.
 
 #include <cstddef>
 #include <filesystem>

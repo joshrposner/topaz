@@ -1,0 +1,6 @@
+@book spread
+
+> BUY 5 @ 101 PO
+*
+> BUY 5 @ 100
+| ACCEPTED 3 BUY 5 @ 100

@@ -28,6 +28,22 @@ TEST(ReprTest, Cancel) {
   EXPECT_EQ("CANCEL 2", repr(Cancel(OrderId(2))));
 }
 
+TEST(ReprTest, NewLimitPostOnly) {
+  EXPECT_EQ("BUY 5 @ 10124 PO",
+            repr(NewLimit(Side::Bid, Price(10124), Qty(5), Tif::PostOnly)));
+}
+
+TEST(ReprTest, NewLimitSmartPostOnly) {
+  EXPECT_EQ("SELL 10 @ 10125 SPO",
+            repr(NewLimit(Side::Ask, Price(10125), Qty(10),
+                          Tif::SmartPostOnly)));
+}
+
+TEST(ReprTest, Modify) {
+  EXPECT_EQ("MODIFY 3 8 @ 10126",
+            repr(Modify(OrderId(3), Price(10126), Qty(8))));
+}
+
 // Rejection reasons
 
 TEST(ReprTest, ReasonInvalidQty) {
@@ -40,6 +56,14 @@ TEST(ReprTest, ReasonInvalidPrice) {
 
 TEST(ReprTest, ReasonOrderIdNotFound) {
   EXPECT_EQ("NOT FOUND", repr(Rejected::Reason::OrderIdNotFound));
+}
+
+TEST(ReprTest, ReasonModifyNoChanges) {
+  EXPECT_EQ("NO CHANGES", repr(Rejected::Reason::ModifyNoChanges));
+}
+
+TEST(ReprTest, ReasonPostOnlyFills) {
+  EXPECT_EQ("POST-ONLY WOULD FILL", repr(Rejected::Reason::PostOnlyFills));
 }
 
 // Events
@@ -85,6 +109,12 @@ TEST(ReprTest, Fulfilled) {
 
 TEST(ReprTest, Canceled) {
   EXPECT_EQ("CANCELED 7", repr(Canceled(OrderId(7))));
+}
+
+TEST(ReprTest, Modified) {
+  EXPECT_EQ("MODIFIED 3 5 @ 10124 -> 8 @ 10126",
+            repr(Modified(OrderId(3), Price(10124), Price(10126), Qty(5),
+                          Qty(8))));
 }
 
 TEST(ReprTest, RejectedLimitInvalidQty) {

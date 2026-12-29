@@ -91,16 +91,16 @@ Goal: confidence that later optimizations don't break anything.
 **Learn**
 - [X] **Market order**: what to do when there isn't enough liquidity. Decided: the client picks via `MarketTif` (IOC cancels the remainder, FOK kills the whole order); market + GTC can't be represented
 - [X] **Time in force**: GTC (good till cancel), **IOC** (immediate or cancel: fill what you can, cancel the rest), **FOK** (fill or kill: all or nothing)
-- [ ] **Post-only**: reject (or reprice) if it would trade immediately; used by makers
-- [ ] **Modify / cancel-replace**: when does an order *lose* its time priority? (Commonly: a price change or quantity increase loses it, a quantity decrease keeps it.)
+- [X] **Post-only**: reject (or reprice) if it would trade immediately; used by makers
+- [X] **Modify / cancel-replace**: when does an order *lose* its time priority? (Commonly: a price change or quantity increase loses it, a quantity decrease keeps it.)
 
 **Build + test each**
 - [X] Market orders (IOC and FOK), implemented as a sweep with a sentinel limit price
 - [X] IOC (limit and market)
 - [X] FOK (limit and market), with a read-only `can_fulfill` check *before* mutating the book
-- [ ] Post-only
-- [ ] Modify with correct priority rules
-- [ ] Record your priority-rule choices in `docs/decisions.md`
+- [X] Post-only (reject and smart/reprice)
+- [X] Modify with correct priority rules
+- [X] Record your priority-rule choices in `docs/decisions.md`
 
 ---
 

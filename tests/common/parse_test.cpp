@@ -26,6 +26,26 @@ TEST(ParseRequestTest, Cancel) {
   EXPECT_EQ(parse_request("CANCEL 2"), Request(Cancel(OrderId(2))));
 }
 
+TEST(ParseRequestTest, NewLimitPostOnly) {
+  EXPECT_EQ(parse_request("BUY 5 @ 10124 PO"),
+            Request(NewLimit(Side::Bid, Price(10124), Qty(5), Tif::PostOnly)));
+}
+
+TEST(ParseRequestTest, NewLimitSmartPostOnly) {
+  EXPECT_EQ(parse_request("SELL 10 @ 10125 SPO"),
+            Request(NewLimit(Side::Ask, Price(10125), Qty(10),
+                             Tif::SmartPostOnly)));
+}
+
+TEST(ParseRequestTest, NewLimitTwoTifsThrows) {
+  EXPECT_THROW(parse_request("BUY 5 @ 10124 IOC PO"), std::invalid_argument);
+}
+
+TEST(ParseRequestTest, Modify) {
+  EXPECT_EQ(parse_request("MODIFY 3 8 @ 10126"),
+            Request(Modify(OrderId(3), Price(10126), Qty(8))));
+}
+
 // Events
 
 TEST(ParseEventTest, AcceptedLimitSell) {
@@ -69,6 +89,25 @@ TEST(ParseEventTest, Fulfilled) {
 
 TEST(ParseEventTest, Canceled) {
   EXPECT_EQ(parse_event("CANCELED 7"), Event(Canceled(OrderId(7))));
+}
+
+TEST(ParseEventTest, Modified) {
+  EXPECT_EQ(parse_event("MODIFIED 3 5 @ 10124 -> 8 @ 10126"),
+            Event(Modified(OrderId(3), Price(10124), Price(10126), Qty(5),
+                           Qty(8))));
+}
+
+TEST(ParseEventTest, RejectedModifyNoChanges) {
+  EXPECT_EQ(parse_event("REJECTED MODIFY 3 5 @ 10124 NO CHANGES"),
+            Event(Rejected(Modify(OrderId(3), Price(10124), Qty(5)),
+                           Rejected::Reason::ModifyNoChanges)));
+}
+
+TEST(ParseEventTest, RejectedPostOnlyFills) {
+  EXPECT_EQ(parse_event("REJECTED BUY 5 @ 10125 PO POST-ONLY WOULD FILL"),
+            Event(Rejected(NewLimit(Side::Bid, Price(10125), Qty(5),
+                                    Tif::PostOnly),
+                           Rejected::Reason::PostOnlyFills)));
 }
 
 TEST(ParseEventTest, RejectedLimitInvalidQty) {

@@ -36,16 +36,23 @@ inline std::string repr(Rejected::Reason r) {
       return "INVALID PRICE";
     case Rejected::Reason::OrderIdNotFound:
       return "NOT FOUND";
+    case Rejected::Reason::ModifyNoChanges:
+      return "NO CHANGES";
+    case Rejected::Reason::PostOnlyFills:
+      return "POST-ONLY WOULD FILL";
   }
 }
 
 // Only non-default TIFs are printed: GTC for limits, IOC for market orders.
+// Post-only prints as PO, smart post-only as SPO.
 inline std::string repr(Request r) {
   return std::visit(VisitHelper(
     [](NewLimit nl) {
       std::string s = repr_detail::join(nl.side == Side::Ask ? "SELL" : "BUY", nl.qty.val(), '@', nl.price.val());
       if (nl.tif == Tif::ImmediateOrCancel) s += " IOC";
       if (nl.tif == Tif::FillOrKill) s += " FOK";
+      if (nl.tif == Tif::PostOnly) s += " PO";
+      if (nl.tif == Tif::SmartPostOnly) s += " SPO";
       return s;
     },
     [](NewMarket nm) {
@@ -53,7 +60,8 @@ inline std::string repr(Request r) {
       if (nm.tif == MarketTif::FillOrKill) s += " FOK";
       return s;
     },
-    [](Cancel c) { return repr_detail::join("CANCEL", c.id.val()); }
+    [](Cancel c) { return repr_detail::join("CANCEL", c.id.val()); },
+    [](Modify m) { return repr_detail::join("MODIFY", m.id.val(), m.new_qty.val(), '@', m.new_price.val()); }
   ), r);
 }
 
@@ -63,6 +71,7 @@ inline std::string repr(Event e) {
     [](Filled f) { return repr_detail::join("FILLED", f.id.val(), f.side == Side::Ask ? "ASK" : "BID", f.qty.val(), '@', f.price.val()); },
     [](Fulfilled ff) { return repr_detail::join("FULFILLED", ff.id.val()); },
     [](Canceled c) { return repr_detail::join("CANCELED", c.id.val()); },
+    [](Modified m) { return repr_detail::join("MODIFIED", m.id.val(), m.old_qty.val(), '@', m.old_price.val(), "->", m.new_qty.val(), '@', m.new_price.val()); },
     [](Rejected r) { return repr_detail::join("REJECTED", repr(r.request), repr(r.reason)); }
   ), e);
 }
