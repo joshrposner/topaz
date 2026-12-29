@@ -9,13 +9,15 @@ OrderBook::OrderBook() noexcept : next_id_(OrderId(1)) {}
 
 void OrderBook::submit(Request request) {
   std::visit(VisitHelper([&](auto order) { dispatch(order, nullptr); },
-                         [&](Cancel c) { cancel(c, nullptr); }),
+                         [&](Cancel c) { cancel(c, nullptr); },
+                         [&](Modify m) { modify(m, nullptr); }),
              request);
 }
 
 void OrderBook::submit(Request request, std::vector<Event>& out) {
   std::visit(VisitHelper([&](auto order) { dispatch(order, &out); },
-                         [&](Cancel c) { cancel(c, &out); }),
+                         [&](Cancel c) { cancel(c, &out); },
+                         [&](Modify m) { modify(m, &out); }),
              request);
 }
 
@@ -99,6 +101,45 @@ void OrderBook::cancel(Cancel c, std::vector<Event>* out) {
   orders_.erase(it);
 
   emit(out, Canceled(order.id));
+}
+
+// Responsible only for emission of `Rejected` or `Modified`
+void OrderBook::modify(Modify m, std::vector<Event>* out) {
+  auto it = orders_.find(m.id);
+
+  if (it == orders_.end()) {
+    emit(out, Rejected(m, Rejected::Reason::OrderIdNotFound));
+    return;
+  }
+
+  RestingOrder& order = it->second;
+
+  if (m.new_price != order.price || m.new_qty > order.qty) { // loses time priority
+    emit(out, Modified(m.id, order.price, m.new_price, order.qty, m.new_qty));
+    
+    switch (order.side) {
+      case Side::Ask:
+        remove_from_level(sell_orders_, order.price, order.id);
+        order.price = m.new_price;
+        order.qty = m.new_qty;
+        sell_orders_[order.price].push_back(order.id);
+        break;
+      case Side::Bid:
+        remove_from_level(buy_orders_, order.price, order.id);
+        order.price = m.new_price;
+        order.qty = m.new_qty;
+        buy_orders_[order.price].push_back(order.id);
+        break;
+    }
+  }
+  else if (m.new_qty == order.qty) {
+    emit(out, Rejected(m, Rejected::Reason::ModifyNoChanges));
+    return;
+  }
+  else { // keeps time priority
+    emit(out, Modified(m.id, order.price, m.new_price, order.qty, m.new_qty));
+    order.qty = m.new_qty;
+  }
 }
 
 void OrderBook::emit(std::vector<Event>* out, Event e) {

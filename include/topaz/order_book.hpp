@@ -46,6 +46,9 @@ class OrderBook {
   /// Helper to cancel an order. Called by `submit`.
   void cancel(Cancel c, std::vector<Event>* out);
 
+  /// Helper to modify an order. Called by `submit`.
+  void modify(Modify m, std::vector<Event>* out);
+
   /// Helper to match an order. Called by `submit`.
   void dispatch(NewLimit order, std::vector<Event>* out);
 
@@ -57,6 +60,9 @@ class OrderBook {
 
   /// Helper to match a fill-or-kill order. Called by `dispatch`.
   bool can_fulfill(Side side, Price limit, Qty qty);
+
+  /// Helper to reject/reprice post-only orders.
+  bool any_fill(Side side, Price limit);
 
   /// Helper to match an order. Called by `dispatch`.
   Qty sweep(OrderId id, Side side, Price limit, Qty qty,

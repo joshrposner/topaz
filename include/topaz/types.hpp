@@ -83,9 +83,8 @@ enum class Side {
   Ask,  ///< Sell order.
 };
 
-/// @brief Time in force for a limit order: what happens to any part of it that
-/// does not fill on
-///        arrival.
+/// @brief Time in force for a limit order: what happens when it does not fill
+/// on arrival.
 enum class Tif {
   /// Fill what is possible now; the remainder rests on the book until filled or
   /// cancelled.
@@ -112,6 +111,20 @@ enum class MarketTif {
   FillOrKill,
 };
 
+/// @brief Post-only behavior for a limit order: to ensure that an order would
+/// rest (act as a maker) instead of trading immediately.
+///
+/// If not `Off`, overrides TIF and behaves like GTC.
+enum class PostOnly {
+  Off, ///< Normal behavior, immediate trade allowed. Respects TIF.
+  /// Reject if the order matches immediately. Overrides TIF to GTC.
+  Reject,
+  /// Smart post-only: if the order matches immediately, reprice it to one
+  /// tick worse than the best price on the market so that it rests.
+  /// Overrides TIF to GTC.
+  Reprice,
+};
+
 /// @brief Request to submit a limit order.
 ///
 /// Matches only at @c price or better: at or below @c price for a bid, at or
@@ -121,6 +134,7 @@ struct NewLimit {
   Price price;  ///< Worst acceptable price.
   Qty qty;
   Tif tif;
+  PostOnly post_only;
 
   friend bool operator==(const NewLimit&, const NewLimit&) = default;
 };
@@ -145,8 +159,20 @@ struct Cancel {
   friend bool operator==(const Cancel&, const Cancel&) = default;
 };
 
+/// @brief Request to modify the resting order with @c id.
+///
+/// Any change in price or an increase in quantity will lose time priority.
+/// A decrease in quantity will keep time priority.
+struct Modify {
+  OrderId id;
+  Price new_price;
+  Qty new_qty;
+
+  friend bool operator==(const Modify&, const Modify&) = default;
+};
+
 /// @brief Any request the engine accepts.
-using Request = std::variant<NewLimit, NewMarket, Cancel>;
+using Request = std::variant<NewLimit, NewMarket, Cancel, Modify>;
 
 /// @brief Order waiting on the book to be matched.
 struct RestingOrder {
@@ -195,11 +221,21 @@ struct Canceled {
   friend bool operator==(const Canceled&, const Canceled&) = default;
 };
 
+struct Modified {
+  OrderId id;
+  Price old_price, new_price;
+  Qty old_qty, new_qty;
+
+  friend bool operator==(const Modified&, const Modified&) = default;
+};
+
 struct Rejected {
   enum class Reason {
     InvalidQty,
     InvalidPrice,
     OrderIdNotFound,
+    ModifyNoChanges,
+    PostOnlyFills,
   };
   Request request;
   Reason reason;
@@ -207,7 +243,7 @@ struct Rejected {
   friend bool operator==(const Rejected&, const Rejected&) = default;
 };
 
-using Event = std::variant<Accepted, Filled, Fulfilled, Canceled, Rejected>;
+using Event = std::variant<Accepted, Filled, Fulfilled, Canceled, Modified, Rejected>;
 
 /// @brief Helper utility to match variants
 template <class... Ts>
