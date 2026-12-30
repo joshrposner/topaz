@@ -1,14 +1,15 @@
-#include <format>
-#include <vector>
-#include "common/order_flow_gen.hpp"
-#include "common/random.hpp"
-#include "common/reference_book.hpp"
-#include "topaz/types.hpp"
+#include "common/differential.hpp"
 
 #include <gtest/gtest.h>
 
-#include "common/differential.hpp"
+#include <format>
+#include <vector>
+
+#include "common/order_flow_gen.hpp"
 #include "common/print.hpp"
+#include "common/random.hpp"
+#include "common/reference_book.hpp"
+#include "topaz/types.hpp"
 
 using namespace tpz::test;
 using tpz::Request, tpz::OrderBook, tpz::u64;
@@ -19,18 +20,10 @@ static void run(u64 seed) {
   run_differential(ReferenceBook(), OrderBook(), order_flow);
 }
 
-TEST(DifferentialTest, RunSeed3) {
-  run(3);
-}
+TEST(DifferentialTest, RunSeed3) { run(3); }
 
-TEST(DifferentialTest, RunSeed4) {
-  run(4);
-}
+TEST(DifferentialTest, RunSeed4) { run(4); }
 
-TEST(DifferentialTest, RunSeed5) {
-  run(5);
-}
+TEST(DifferentialTest, RunSeed5) { run(5); }
 
-TEST(DifferentialTest, RunRandomSeed) {
-  run(get_random_seed());
-}
+TEST(DifferentialTest, RunRandomSeed) { run(get_random_seed()); }

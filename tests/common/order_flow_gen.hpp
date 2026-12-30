@@ -2,8 +2,9 @@
 
 #include <cstddef>
 #include <stdexcept>
-#include <vector>
 #include <topaz/types.hpp>
+#include <vector>
+
 #include "random.hpp"
 
 namespace tpz::test {
@@ -21,14 +22,17 @@ struct OrderFlowWeights {
 
   constexpr int total() const { return cancel + modify + market() + limit(); }
   constexpr int market() const { return market_ioc + market_fok; }
-  constexpr int limit() const { return limit_gtc + limit_ioc + limit_fok + limit_po + limit_spo; }
+  constexpr int limit() const {
+    return limit_gtc + limit_ioc + limit_fok + limit_po + limit_spo;
+  }
 };
 
 struct OrderFlowConfig {
   Price mid_price = Price(10000);
-  unsigned price_spread = 20; // number of bits for binomial, should be even and <= 64
-  i64 qty_lo = 0;  // inclusive; 0 occasionally exercises invalid qty
-  i64 qty_hi = 51; // exclusive
+  unsigned price_spread =
+      20;           // number of bits for binomial, should be even and <= 64
+  i64 qty_lo = 0;   // inclusive; 0 occasionally exercises invalid qty
+  i64 qty_hi = 51;  // exclusive
   OrderFlowWeights weights{};
 };
 
@@ -43,7 +47,8 @@ inline Qty rand_qty(const OrderFlowConfig& cfg, SplitMix64& g) {
 }
 
 inline Price rand_price(const OrderFlowConfig& cfg, SplitMix64& g) {
-  return cfg.mid_price + Price(int(BinomialHalf(cfg.price_spread)(g)) - int(cfg.price_spread / 2));
+  return cfg.mid_price + Price(int(BinomialHalf(cfg.price_spread)(g)) -
+                               int(cfg.price_spread / 2));
 }
 
 inline OrderId rand_id(std::size_t iteration, SplitMix64& g) {
@@ -51,24 +56,32 @@ inline OrderId rand_id(std::size_t iteration, SplitMix64& g) {
 }
 
 inline MarketTif rand_market_tif(const OrderFlowConfig& cfg, SplitMix64& g) {
-  return UniformInt(0, cfg.weights.market())(g) < cfg.weights.market_ioc ? MarketTif::ImmediateOrCancel : MarketTif::FillOrKill;
+  return UniformInt(0, cfg.weights.market())(g) < cfg.weights.market_ioc
+             ? MarketTif::ImmediateOrCancel
+             : MarketTif::FillOrKill;
 }
 
 inline Tif rand_tif(const OrderFlowConfig& cfg, SplitMix64& g) {
   const OrderFlowWeights& w = cfg.weights;
   int r = int(UniformInt(0, w.limit())(g));
-  if (r < w.limit_gtc) return Tif::GoodTilCancel;
-  else if (r < w.limit_gtc + w.limit_ioc) return Tif::ImmediateOrCancel;
-  else if (r < w.limit_gtc + w.limit_ioc + w.limit_fok) return Tif::FillOrKill;
-  else if (r < w.limit_gtc + w.limit_ioc + w.limit_fok + w.limit_po) return Tif::PostOnly;
-  else return Tif::SmartPostOnly;
+  if (r < w.limit_gtc)
+    return Tif::GoodTilCancel;
+  else if (r < w.limit_gtc + w.limit_ioc)
+    return Tif::ImmediateOrCancel;
+  else if (r < w.limit_gtc + w.limit_ioc + w.limit_fok)
+    return Tif::FillOrKill;
+  else if (r < w.limit_gtc + w.limit_ioc + w.limit_fok + w.limit_po)
+    return Tif::PostOnly;
+  else
+    return Tif::SmartPostOnly;
 }
 
 inline Cancel gen_cancel(std::size_t iteration, SplitMix64& g) {
   return Cancel(rand_id(iteration, g));
 }
 
-inline Modify gen_modify(const OrderFlowConfig& cfg, std::size_t iteration, SplitMix64& g) {
+inline Modify gen_modify(const OrderFlowConfig& cfg, std::size_t iteration,
+                         SplitMix64& g) {
   // line-by-line to ensure determinism between different compilers
   OrderId id = rand_id(iteration, g);
   Price price = rand_price(cfg, g);
@@ -93,20 +106,28 @@ inline NewLimit gen_limit(const OrderFlowConfig& cfg, SplitMix64& g) {
   return NewLimit(side, price, qty, tif);
 }
 
-inline Request gen_request(const OrderFlowConfig& cfg, std::size_t iteration, SplitMix64& g) {
+inline Request gen_request(const OrderFlowConfig& cfg, std::size_t iteration,
+                           SplitMix64& g) {
   int r = int(UniformInt(0, cfg.weights.total())(g));
   const OrderFlowWeights& w = cfg.weights;
-  if (r < w.cancel) return gen_cancel(iteration, g);
-  else if (r < w.cancel + w.modify) return gen_modify(cfg, iteration, g);
-  else if (r < w.cancel + w.modify + w.market()) return gen_market(cfg, g);
-  else return gen_limit(cfg, g);
+  if (r < w.cancel)
+    return gen_cancel(iteration, g);
+  else if (r < w.cancel + w.modify)
+    return gen_modify(cfg, iteration, g);
+  else if (r < w.cancel + w.modify + w.market())
+    return gen_market(cfg, g);
+  else
+    return gen_limit(cfg, g);
 }
 
-} // namespace order_flow_gen_detail
+}  // namespace order_flow_gen_detail
 
-inline std::vector<Request> gen_order_flow(std::size_t n, u64 seed, OrderFlowConfig cfg = {}) {
-  if (cfg.weights.total() != 100) throw std::invalid_argument("order flow weights should add up to 100");
-  if (cfg.price_spread % 2 != 0) throw std::invalid_argument("price spread should be even");
+inline std::vector<Request> gen_order_flow(std::size_t n, u64 seed,
+                                           OrderFlowConfig cfg = {}) {
+  if (cfg.weights.total() != 100)
+    throw std::invalid_argument("order flow weights should add up to 100");
+  if (cfg.price_spread % 2 != 0)
+    throw std::invalid_argument("price spread should be even");
 
   std::vector<Request> requests;
   requests.reserve(n);
@@ -117,4 +138,4 @@ inline std::vector<Request> gen_order_flow(std::size_t n, u64 seed, OrderFlowCon
   return requests;
 }
 
-} // namespace tpz::test
+}  // namespace tpz::test

@@ -3,8 +3,8 @@
 #include <cstddef>
 #include <iterator>
 #include <memory>
-#include <utility>
 #include <topaz/defs.hpp>
+#include <utility>
 
 namespace tpz::dsa {
 

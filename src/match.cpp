@@ -1,7 +1,7 @@
 #include <limits>
-#include <utility>
 #include <topaz/defs.hpp>
 #include <topaz/order_book.hpp>
+#include <utility>
 
 namespace tpz {
 
@@ -9,7 +9,7 @@ namespace {
 void emit(std::vector<Event>* out, Event e) {
   if (out) out->push_back(e);
 }
-} // namespace
+}  // namespace
 
 // Responsible only for emission of `Rejected`/`Accepted` and `Canceled` for
 // IOC/FOK. Post-only orders that pass their check are re-dispatched as GTC.
@@ -52,7 +52,9 @@ void OrderBook::dispatch(NewLimit order, std::vector<Event>* out) {
       if (any_fill(order.side, order.price))
         emit(out, Rejected(order, Rejected::Reason::PostOnlyFills));
       else
-        dispatch(NewLimit(order.side, order.price, order.qty, Tif::GoodTilCancel), out);
+        dispatch(
+            NewLimit(order.side, order.price, order.qty, Tif::GoodTilCancel),
+            out);
       break;
     }
     case Tif::SmartPostOnly: {
@@ -60,22 +62,29 @@ void OrderBook::dispatch(NewLimit order, std::vector<Event>* out) {
         switch (order.side) {
           case Side::Ask: {
             auto entry = buy_orders_.begin();
-            TPZ_ASSERT(entry != buy_orders_.end()); // this would be an internal error
+            TPZ_ASSERT(entry !=
+                       buy_orders_.end());  // this would be an internal error
             Price best_bid = entry->first;
-            dispatch(NewLimit(order.side, best_bid + Price(1), order.qty, Tif::GoodTilCancel), out);
+            dispatch(NewLimit(order.side, best_bid + Price(1), order.qty,
+                              Tif::GoodTilCancel),
+                     out);
             break;
           }
           case Side::Bid: {
             auto entry = sell_orders_.begin();
-            TPZ_ASSERT(entry != sell_orders_.end()); // this would be an internal error
+            TPZ_ASSERT(entry !=
+                       sell_orders_.end());  // this would be an internal error
             Price best_ask = entry->first;
-            dispatch(NewLimit(order.side, best_ask - Price(1), order.qty, Tif::GoodTilCancel), out);
+            dispatch(NewLimit(order.side, best_ask - Price(1), order.qty,
+                              Tif::GoodTilCancel),
+                     out);
             break;
           }
         }
-      }
-      else
-        dispatch(NewLimit(order.side, order.price, order.qty, Tif::GoodTilCancel), out);
+      } else
+        dispatch(
+            NewLimit(order.side, order.price, order.qty, Tif::GoodTilCancel),
+            out);
       break;
     }
   }

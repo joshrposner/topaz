@@ -7,7 +7,7 @@
 
 namespace tpz {
 
-typedef std::int64_t  i64;
+typedef std::int64_t i64;
 typedef std::uint64_t u64;
 typedef unsigned char u8;
 
@@ -238,7 +238,8 @@ struct Rejected {
   friend bool operator==(const Rejected&, const Rejected&) = default;
 };
 
-using Event = std::variant<Accepted, Filled, Fulfilled, Canceled, Modified, Rejected>;
+using Event =
+    std::variant<Accepted, Filled, Fulfilled, Canceled, Modified, Rejected>;
 
 /// @brief Helper utility to match variants
 template <class... Ts>

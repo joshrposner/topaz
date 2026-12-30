@@ -20,6 +20,8 @@
 // repr() syntax. `?` checks run against the book as it is after every request
 // above them.
 
+#include <gtest/gtest.h>
+
 #include <cstddef>
 #include <filesystem>
 #include <format>
@@ -27,13 +29,13 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <topaz/defs.hpp>
+#include <topaz/order_book.hpp>
 #include <variant>
 #include <vector>
-#include <gtest/gtest.h>
-#include <topaz/order_book.hpp>
-#include <topaz/defs.hpp>
-#include "parse.hpp"
+
 #include "builders.hpp"
+#include "parse.hpp"
 #include "print.hpp"  // GTest printers for Event lists, RestingOrder, Level
 
 namespace tpz::test {
@@ -55,10 +57,19 @@ struct ScenarioStep {
   std::optional<Events> events = Events();
 };
 
-struct ExpectOrder { RestingOrder order; };
-struct ExpectNoOrder { OrderId id; };
-struct ExpectOrderCount { std::size_t n; };
-struct ExpectLevels { Side side; Levels levels; };
+struct ExpectOrder {
+  RestingOrder order;
+};
+struct ExpectNoOrder {
+  OrderId id;
+};
+struct ExpectOrderCount {
+  std::size_t n;
+};
+struct ExpectLevels {
+  Side side;
+  Levels levels;
+};
 struct ExpectUnchanged {};
 
 using Check = std::variant<ExpectOrder, ExpectNoOrder, ExpectOrderCount,
@@ -133,40 +144,33 @@ inline void parse_line(std::string_view line, std::size_t line_no,
     std::string_view name = t.next();
     if (name == "empty") {
       book = Book::Empty;
-    }
-    else if (name == "spread") {
+    } else if (name == "spread") {
       book = Book::Spread;
-    }
-    else if (name == "deep") {
+    } else if (name == "deep") {
       book = Book::Deep;
-    }
-    else {
+    } else {
       t.fail(std::format("unknown book \"{}\"", name));
     }
-  }
-  else if (first == ">") {
+  } else if (first == ">") {
     s.items.push_back({line_no, std::string(line),
                        ScenarioStep{parse_detail::parse_request(t)}});
-  }
-  else if (first == "|" || first == "*") {
+  } else if (first == "|" || first == "*") {
     ScenarioStep* step = s.items.empty()
-        ? nullptr : std::get_if<ScenarioStep>(&s.items.back().item);
+                             ? nullptr
+                             : std::get_if<ScenarioStep>(&s.items.back().item);
     if (!step) t.fail(std::format("\"{}\" must follow a request", first));
     if (first == "*") {
       if (!step->events || !step->events->empty()) {
         t.fail("\"*\" can't be combined with expected events");
       }
       step->events = nullopt;
-    }
-    else {
+    } else {
       if (!step->events) t.fail("\"|\" can't follow \"*\"");
       step->events->push_back(parse_detail::parse_event(t));
     }
-  }
-  else if (first == "?") {
+  } else if (first == "?") {
     s.items.push_back({line_no, std::string(line), parse_check(t)});
-  }
-  else {
+  } else {
     t.fail(std::format("unknown line type \"{}\"", first));
   }
   t.expect_end();
@@ -199,10 +203,9 @@ inline Scenario parse_scenario(const fs::path& path) {
     ++line_no;
     try {
       scenarios_detail::parse_line(line, line_no, book, s);
-    }
-    catch (const std::invalid_argument& e) {
-      throw std::invalid_argument(
-          std::format("{}:{}: {}", path.filename().string(), line_no, e.what()));
+    } catch (const std::invalid_argument& e) {
+      throw std::invalid_argument(std::format(
+          "{}:{}: {}", path.filename().string(), line_no, e.what()));
     }
   }
   if (!book) {
@@ -257,26 +260,26 @@ inline void run_check(const OrderBook& book, Book start, const Check& check) {
   using scenarios_detail::resting;
 
   std::visit(VisitHelper(
-    [&](const ExpectOrder& c) {
-      EXPECT_EQ(resting(book, c.order.id), c.order);
-    },
-    [&](const ExpectNoOrder& c) {
-      EXPECT_EQ(resting(book, c.id), std::nullopt);
-    },
-    [&](const ExpectOrderCount& c) {
-      EXPECT_EQ(book.orders().size(), c.n);
-    },
-    [&](const ExpectLevels& c) {
-      EXPECT_EQ(book.levels(c.side), c.levels);
-    },
-    [&](const ExpectUnchanged&) {
-      OrderBook fresh = make_book(start);
-      EXPECT_EQ(book.levels(Side::Bid), fresh.levels(Side::Bid));
-      EXPECT_EQ(book.levels(Side::Ask), fresh.levels(Side::Ask));
-      EXPECT_TRUE(book.orders() == fresh.orders())
-          << "resting orders differ from the starting book";
-    }
-  ), check);
+                 [&](const ExpectOrder& c) {
+                   EXPECT_EQ(resting(book, c.order.id), c.order);
+                 },
+                 [&](const ExpectNoOrder& c) {
+                   EXPECT_EQ(resting(book, c.id), std::nullopt);
+                 },
+                 [&](const ExpectOrderCount& c) {
+                   EXPECT_EQ(book.orders().size(), c.n);
+                 },
+                 [&](const ExpectLevels& c) {
+                   EXPECT_EQ(book.levels(c.side), c.levels);
+                 },
+                 [&](const ExpectUnchanged&) {
+                   OrderBook fresh = make_book(start);
+                   EXPECT_EQ(book.levels(Side::Bid), fresh.levels(Side::Bid));
+                   EXPECT_EQ(book.levels(Side::Ask), fresh.levels(Side::Ask));
+                   EXPECT_TRUE(book.orders() == fresh.orders())
+                       << "resting orders differ from the starting book";
+                 }),
+             check);
 }
 
 }  // namespace tpz::test

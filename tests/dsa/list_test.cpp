@@ -1,11 +1,12 @@
+#include <gtest/gtest.h>
+
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
+#include <topaz/dsa/list.hpp>
 #include <type_traits>
 #include <utility>
 #include <vector>
-#include <gtest/gtest.h>
-#include <topaz/dsa/list.hpp>
 
 // Contract these tests assume:
 //   - *it returns T& (not the node), so range-for and <algorithm> work on

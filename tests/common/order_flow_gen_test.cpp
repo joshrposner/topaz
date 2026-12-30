@@ -1,9 +1,12 @@
+#include "order_flow_gen.hpp"
+
+#include <gtest/gtest.h>
+
 #include <cstddef>
 #include <stdexcept>
 #include <variant>
 #include <vector>
-#include <gtest/gtest.h>
-#include "order_flow_gen.hpp"
+
 #include "print.hpp"
 
 using namespace tpz;
@@ -23,9 +26,15 @@ void expect_same(const std::vector<Request>& a, const std::vector<Request>& b) {
 
 // Weights that put all of the mix on one request type.
 OrderFlowWeights only(int OrderFlowWeights::* field) {
-  OrderFlowWeights w{.cancel = 0, .modify = 0, .market_ioc = 0, .market_fok = 0,
-                     .limit_gtc = 0, .limit_ioc = 0, .limit_fok = 0,
-                     .limit_po = 0, .limit_spo = 0};
+  OrderFlowWeights w{.cancel = 0,
+                     .modify = 0,
+                     .market_ioc = 0,
+                     .market_fok = 0,
+                     .limit_gtc = 0,
+                     .limit_ioc = 0,
+                     .limit_fok = 0,
+                     .limit_po = 0,
+                     .limit_spo = 0};
   w.*field = 100;
   return w;
 }
@@ -60,11 +69,12 @@ TEST(OrderFlowGenTest, ShorterRunIsPrefixOfLongerRun) {
 // Ranges
 
 TEST(OrderFlowGenTest, LimitPricesWithinSpreadOfMid) {
-  for (OrderFlowConfig cfg : {OrderFlowConfig{},
-                              OrderFlowConfig{.mid_price = Price(500), .price_spread = 4},
-                              OrderFlowConfig{.price_spread = 0}}) {
-    SCOPED_TRACE(::testing::Message() << "mid " << cfg.mid_price << ", spread "
-                                      << cfg.price_spread);
+  for (OrderFlowConfig cfg :
+       {OrderFlowConfig{},
+        OrderFlowConfig{.mid_price = Price(500), .price_spread = 4},
+        OrderFlowConfig{.price_spread = 0}}) {
+    SCOPED_TRACE(::testing::Message()
+                 << "mid " << cfg.mid_price << ", spread " << cfg.price_spread);
     Price lo = cfg.mid_price - Price(cfg.price_spread / 2);
     Price hi = cfg.mid_price + Price(cfg.price_spread / 2);
     for (const Request& r : gen_order_flow(N, 0, cfg)) {
@@ -80,9 +90,12 @@ TEST(OrderFlowGenTest, QtysWithinConfiguredRange) {
   OrderFlowConfig cfg{.qty_lo = 5, .qty_hi = 8};
   for (const Request& r : gen_order_flow(N, 0, cfg)) {
     Qty qty;
-    if (const auto* o = std::get_if<NewLimit>(&r)) qty = o->qty;
-    else if (const auto* m = std::get_if<NewMarket>(&r)) qty = m->qty;
-    else continue;
+    if (const auto* o = std::get_if<NewLimit>(&r))
+      qty = o->qty;
+    else if (const auto* m = std::get_if<NewMarket>(&r))
+      qty = m->qty;
+    else
+      continue;
     ASSERT_GE(qty, Qty(cfg.qty_lo)) << r;
     ASSERT_LT(qty, Qty(cfg.qty_hi)) << r;  // qty_hi is exclusive
   }
@@ -99,7 +112,8 @@ TEST(OrderFlowGenTest, CancelIdsAreAtMostOnePastRequestsSoFar) {
 }
 
 TEST(OrderFlowGenTest, ModifyIdsAreAtMostOnePastRequestsSoFar) {
-  std::vector<Request> flow = gen_order_flow(N, 0, {.weights = only(&OrderFlowWeights::modify)});
+  std::vector<Request> flow =
+      gen_order_flow(N, 0, {.weights = only(&OrderFlowWeights::modify)});
   for (std::size_t i = 0; i < flow.size(); i++) {
     if (const auto* m = std::get_if<Modify>(&flow[i])) {
       ASSERT_GE(m->id, OrderId(1)) << "request " << i;
@@ -109,7 +123,8 @@ TEST(OrderFlowGenTest, ModifyIdsAreAtMostOnePastRequestsSoFar) {
 }
 
 TEST(OrderFlowGenTest, ModifyPricesAndQtysWithinConfiguredRanges) {
-  OrderFlowConfig cfg{.qty_lo = 5, .qty_hi = 8, .weights = only(&OrderFlowWeights::modify)};
+  OrderFlowConfig cfg{
+      .qty_lo = 5, .qty_hi = 8, .weights = only(&OrderFlowWeights::modify)};
   Price lo = cfg.mid_price - Price(cfg.price_spread / 2);
   Price hi = cfg.mid_price + Price(cfg.price_spread / 2);
   for (const Request& r : gen_order_flow(N, 0, cfg)) {
@@ -125,18 +140,21 @@ TEST(OrderFlowGenTest, ModifyPricesAndQtysWithinConfiguredRanges) {
 // Mix
 
 TEST(OrderFlowGenTest, OnlyCancelWeightGivesOnlyCancels) {
-  for (const Request& r : gen_order_flow(N, 0, {.weights = only(&OrderFlowWeights::cancel)})) {
+  for (const Request& r :
+       gen_order_flow(N, 0, {.weights = only(&OrderFlowWeights::cancel)})) {
     ASSERT_TRUE(std::holds_alternative<Cancel>(r)) << r;
   }
 }
 
 TEST(OrderFlowGenTest, OnlyOneMarketWeightGivesOnlyThatTif) {
-  for (const Request& r : gen_order_flow(N, 0, {.weights = only(&OrderFlowWeights::market_ioc)})) {
+  for (const Request& r :
+       gen_order_flow(N, 0, {.weights = only(&OrderFlowWeights::market_ioc)})) {
     const auto* m = std::get_if<NewMarket>(&r);
     ASSERT_NE(m, nullptr) << r;
     ASSERT_EQ(m->tif, MarketTif::ImmediateOrCancel) << r;
   }
-  for (const Request& r : gen_order_flow(N, 0, {.weights = only(&OrderFlowWeights::market_fok)})) {
+  for (const Request& r :
+       gen_order_flow(N, 0, {.weights = only(&OrderFlowWeights::market_fok)})) {
     const auto* m = std::get_if<NewMarket>(&r);
     ASSERT_NE(m, nullptr) << r;
     ASSERT_EQ(m->tif, MarketTif::FillOrKill) << r;
@@ -144,7 +162,10 @@ TEST(OrderFlowGenTest, OnlyOneMarketWeightGivesOnlyThatTif) {
 }
 
 TEST(OrderFlowGenTest, OnlyOneLimitWeightGivesOnlyThatTif) {
-  struct Case { int OrderFlowWeights::* field; Tif tif; };
+  struct Case {
+    int OrderFlowWeights::* field;
+    Tif tif;
+  };
   for (Case c : {Case(&OrderFlowWeights::limit_gtc, Tif::GoodTilCancel),
                  Case(&OrderFlowWeights::limit_ioc, Tif::ImmediateOrCancel),
                  Case(&OrderFlowWeights::limit_fok, Tif::FillOrKill),
@@ -160,22 +181,33 @@ TEST(OrderFlowGenTest, OnlyOneLimitWeightGivesOnlyThatTif) {
 }
 
 TEST(OrderFlowGenTest, OnlyModifyWeightGivesOnlyModifies) {
-  for (const Request& r : gen_order_flow(N, 0, {.weights = only(&OrderFlowWeights::modify)})) {
+  for (const Request& r :
+       gen_order_flow(N, 0, {.weights = only(&OrderFlowWeights::modify)})) {
     ASSERT_TRUE(std::holds_alternative<Modify>(r)) << r;
   }
 }
 
 TEST(OrderFlowGenTest, DefaultMixProducesEveryRequestType) {
-  int n_cancel = 0, n_modify = 0, n_market = 0, n_limit = 0, n_po = 0, n_spo = 0;
+  int n_cancel = 0, n_modify = 0, n_market = 0, n_limit = 0, n_po = 0,
+      n_spo = 0;
   for (const Request& r : gen_order_flow(N, 0)) {
-    if (std::holds_alternative<Cancel>(r)) n_cancel++;
-    else if (std::holds_alternative<Modify>(r)) n_modify++;
-    else if (std::holds_alternative<NewMarket>(r)) n_market++;
+    if (std::holds_alternative<Cancel>(r))
+      n_cancel++;
+    else if (std::holds_alternative<Modify>(r))
+      n_modify++;
+    else if (std::holds_alternative<NewMarket>(r))
+      n_market++;
     else {
       switch (std::get<NewLimit>(r).tif) {
-        case Tif::PostOnly: n_po++; break;
-        case Tif::SmartPostOnly: n_spo++; break;
-        default: n_limit++; break;
+        case Tif::PostOnly:
+          n_po++;
+          break;
+        case Tif::SmartPostOnly:
+          n_spo++;
+          break;
+        default:
+          n_limit++;
+          break;
       }
     }
   }
@@ -196,9 +228,11 @@ TEST(OrderFlowGenTest, WeightsNotSummingTo100Throw) {
 }
 
 TEST(OrderFlowGenTest, OddPriceSpreadThrows) {
-  EXPECT_THROW(gen_order_flow(1, 0, {.price_spread = 5}), std::invalid_argument);
+  EXPECT_THROW(gen_order_flow(1, 0, {.price_spread = 5}),
+               std::invalid_argument);
 }
 
 TEST(OrderFlowGenTest, EmptyQtyRangeThrows) {
-  EXPECT_THROW(gen_order_flow(N, 0, {.qty_lo = 10, .qty_hi = 10}), std::invalid_argument);
+  EXPECT_THROW(gen_order_flow(N, 0, {.qty_lo = 10, .qty_hi = 10}),
+               std::invalid_argument);
 }

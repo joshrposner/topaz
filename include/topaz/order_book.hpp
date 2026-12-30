@@ -2,17 +2,20 @@
 
 #include <list>
 #include <map>
+#include <topaz/types.hpp>
 #include <unordered_map>
 #include <vector>
-#include <topaz/types.hpp>
 
 namespace tpz {
 
-namespace test { struct OrderBookAccess; }
+namespace test {
+struct OrderBookAccess;
+}
 
 /// @brief Order book with matching engine
 class OrderBook {
   friend struct test::OrderBookAccess;
+
  public:
   /// @brief Creates an empty order book
   OrderBook() noexcept;

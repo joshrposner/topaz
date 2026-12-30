@@ -1,6 +1,8 @@
-#include <gtest/gtest.h>
-#include "builders.hpp"
 #include "parse.hpp"
+
+#include <gtest/gtest.h>
+
+#include "builders.hpp"
 
 using namespace tpz;
 using namespace tpz::test;
@@ -31,9 +33,9 @@ TEST(ParseRequestTest, NewLimitPostOnly) {
 }
 
 TEST(ParseRequestTest, NewLimitSmartPostOnly) {
-  EXPECT_EQ(parse_request("SELL 10 @ 10125 SPO"),
-            Request(NewLimit(Side::Ask, Price(10125), Qty(10),
-                             Tif::SmartPostOnly)));
+  EXPECT_EQ(
+      parse_request("SELL 10 @ 10125 SPO"),
+      Request(NewLimit(Side::Ask, Price(10125), Qty(10), Tif::SmartPostOnly)));
 }
 
 TEST(ParseRequestTest, NewLimitTwoTifsThrows) {
@@ -91,9 +93,9 @@ TEST(ParseEventTest, Canceled) {
 }
 
 TEST(ParseEventTest, Modified) {
-  EXPECT_EQ(parse_event("MODIFIED 3 5 @ 10124 -> 8 @ 10126"),
-            Event(Modified(OrderId(3), Price(10124), Price(10126), Qty(5),
-                           Qty(8))));
+  EXPECT_EQ(
+      parse_event("MODIFIED 3 5 @ 10124 -> 8 @ 10126"),
+      Event(Modified(OrderId(3), Price(10124), Price(10126), Qty(5), Qty(8))));
 }
 
 TEST(ParseEventTest, RejectedModifyNoChanges) {
@@ -103,16 +105,16 @@ TEST(ParseEventTest, RejectedModifyNoChanges) {
 }
 
 TEST(ParseEventTest, RejectedPostOnlyFills) {
-  EXPECT_EQ(parse_event("REJECTED BUY 5 @ 10125 PO POST-ONLY WOULD FILL"),
-            Event(Rejected(NewLimit(Side::Bid, Price(10125), Qty(5),
-                                    Tif::PostOnly),
-                           Rejected::Reason::PostOnlyFills)));
+  EXPECT_EQ(
+      parse_event("REJECTED BUY 5 @ 10125 PO POST-ONLY WOULD FILL"),
+      Event(Rejected(NewLimit(Side::Bid, Price(10125), Qty(5), Tif::PostOnly),
+                     Rejected::Reason::PostOnlyFills)));
 }
 
 TEST(ParseEventTest, RejectedLimitInvalidQty) {
-  EXPECT_EQ(parse_event("REJECTED BUY 0 @ 10124 INVALID QTY"),
-            Event(Rejected(bid(Price(10124), Qty(0)),
-                           Rejected::Reason::InvalidQty)));
+  EXPECT_EQ(
+      parse_event("REJECTED BUY 0 @ 10124 INVALID QTY"),
+      Event(Rejected(bid(Price(10124), Qty(0)), Rejected::Reason::InvalidQty)));
 }
 
 TEST(ParseEventTest, RejectedMarketInvalidQty) {
@@ -121,19 +123,19 @@ TEST(ParseEventTest, RejectedMarketInvalidQty) {
 }
 
 TEST(ParseEventTest, RejectedLimitInvalidPrice) {
-  EXPECT_EQ(parse_event("REJECTED BUY 5 @ 0 INVALID PRICE"),
-            Event(Rejected(bid(Price(0), Qty(5)),
-                           Rejected::Reason::InvalidPrice)));
+  EXPECT_EQ(
+      parse_event("REJECTED BUY 5 @ 0 INVALID PRICE"),
+      Event(Rejected(bid(Price(0), Qty(5)), Rejected::Reason::InvalidPrice)));
 }
 
 TEST(ParseEventTest, RejectedLimitNegativePrice) {
-  EXPECT_EQ(parse_event("REJECTED SELL 5 @ -3 INVALID PRICE"),
-            Event(Rejected(ask(Price(-3), Qty(5)),
-                           Rejected::Reason::InvalidPrice)));
+  EXPECT_EQ(
+      parse_event("REJECTED SELL 5 @ -3 INVALID PRICE"),
+      Event(Rejected(ask(Price(-3), Qty(5)), Rejected::Reason::InvalidPrice)));
 }
 
 TEST(ParseEventTest, RejectedCancelNotFound) {
-  EXPECT_EQ(parse_event("REJECTED CANCEL 99 NOT FOUND"),
-            Event(Rejected(Cancel(OrderId(99)),
-                           Rejected::Reason::OrderIdNotFound)));
+  EXPECT_EQ(
+      parse_event("REJECTED CANCEL 99 NOT FOUND"),
+      Event(Rejected(Cancel(OrderId(99)), Rejected::Reason::OrderIdNotFound)));
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <gtest/gtest.h>
+
 #include <topaz/order_book.hpp>
 
 namespace tpz::test {

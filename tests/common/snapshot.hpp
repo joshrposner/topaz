@@ -1,13 +1,15 @@
 #pragma once
 
-#include <cstddef>
-#include <vector>
-#include <string>
-#include <filesystem>
-#include <stdexcept>
-#include <fstream>
 #include <gtest/gtest.h>
+
+#include <cstddef>
+#include <filesystem>
+#include <fstream>
+#include <stdexcept>
+#include <string>
 #include <topaz/types.hpp>
+#include <vector>
+
 #include "book_concept.hpp"
 #include "repr.hpp"
 
@@ -15,9 +17,11 @@ namespace fs = std::filesystem;
 
 namespace tpz::test {
 
-template<Book B>
-inline void create_snapshot(B book, const std::vector<Request>& requests, const fs::path& path) {
-  if (fs::is_directory(path)) throw std::invalid_argument("path should be a file, not a directory");
+template <Book B>
+inline void create_snapshot(B book, const std::vector<Request>& requests,
+                            const fs::path& path) {
+  if (fs::is_directory(path))
+    throw std::invalid_argument("path should be a file, not a directory");
 
   std::string contents;
   std::vector<Event> events;
@@ -31,7 +35,9 @@ inline void create_snapshot(B book, const std::vector<Request>& requests, const 
   }
 
   std::ofstream file(path);
-  if (!file) throw std::invalid_argument("error writing to filepath \"" + path.string() + "\"");
+  if (!file)
+    throw std::invalid_argument("error writing to filepath \"" + path.string() +
+                                "\"");
   file << contents;
 }
 
@@ -79,4 +85,4 @@ inline void compare_snapshots(const fs::path& golden, const fs::path& test) {
   }
 }
 
-} // namespace tpz::test
+}  // namespace tpz::test

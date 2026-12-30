@@ -1,11 +1,12 @@
-#include <cstdlib>
-#include <string_view>
-#include "common/order_flow_gen.hpp"
-#include "common/reference_book.hpp"
+#include "common/snapshot.hpp"
 
 #include <gtest/gtest.h>
 
-#include "common/snapshot.hpp"
+#include <cstdlib>
+#include <string_view>
+
+#include "common/order_flow_gen.hpp"
+#include "common/reference_book.hpp"
 
 using namespace tpz::test;
 using tpz::Request;
@@ -23,8 +24,7 @@ TEST(SnapshotTest, Run) {
     ReferenceBook book;
     create_snapshot(book, order_flow, golden_dir);
     GTEST_SKIP() << "snapshot test ran in update mode";
-  }
-  else {
+  } else {
     ReferenceBook book;
     create_snapshot(book, order_flow, test_dir);
     compare_snapshots(golden_dir, test_dir);

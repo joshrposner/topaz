@@ -1,7 +1,7 @@
 #include <algorithm>
-#include <utility>
 #include <topaz/defs.hpp>
 #include <topaz/order_book.hpp>
+#include <utility>
 
 namespace tpz {
 
@@ -9,7 +9,7 @@ namespace {
 void emit(std::vector<Event>* out, Event e) {
   if (out) out->push_back(e);
 }
-} // namespace
+}  // namespace
 
 OrderBook::OrderBook() noexcept : next_id_(OrderId(1)) {}
 
@@ -129,9 +129,10 @@ void OrderBook::modify(Modify m, std::vector<Event>* out) {
 
   RestingOrder& order = it->second;
 
-  if (m.new_price != order.price || m.new_qty > order.qty) { // loses time priority
+  if (m.new_price != order.price ||
+      m.new_qty > order.qty) {  // loses time priority
     emit(out, Modified(m.id, order.price, m.new_price, order.qty, m.new_qty));
-    
+
     switch (order.side) {
       case Side::Ask:
         remove_from_level(sell_orders_, order.price, order.id);
@@ -146,12 +147,10 @@ void OrderBook::modify(Modify m, std::vector<Event>* out) {
         buy_orders_[order.price].push_back(order.id);
         break;
     }
-  }
-  else if (m.new_qty == order.qty) {
+  } else if (m.new_qty == order.qty) {
     emit(out, Rejected(m, Rejected::Reason::ModifyNoChanges));
     return;
-  }
-  else { // keeps time priority
+  } else {  // keeps time priority
     emit(out, Modified(m.id, order.price, m.new_price, order.qty, m.new_qty));
     order.qty = m.new_qty;
   }

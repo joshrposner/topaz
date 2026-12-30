@@ -1,15 +1,14 @@
-#include <format>
-#include <variant>
-
 #include <gtest/gtest.h>
 
+#include <format>
 #include <topaz/order_book.hpp>
 #include <topaz/types.hpp>
+#include <variant>
 
-#include "common/order_flow_gen.hpp"
 #include "common/invariants.hpp"
-#include "common/repr.hpp"
+#include "common/order_flow_gen.hpp"
 #include "common/print.hpp"
+#include "common/repr.hpp"
 
 using namespace tpz::test;
 using tpz::OrderBook, tpz::Event, tpz::Request;
@@ -27,25 +26,15 @@ static void run(u64 seed) {
   }
   int n_filled = 0;
   for (Event e : out) {
-    std::visit(VisitHelper([&](Filled _) { n_filled++; },
-                           [&](auto _) {}),
-             e);
+    std::visit(VisitHelper([&](Filled) { n_filled++; }, [&](auto) {}), e);
   }
   ASSERT_GT(n_filled, 0) << "no orders were filled (seed=" << seed << ")";
 }
 
-TEST(OrderFlowTest, RunSeed0) {
-  run(0);
-}
+TEST(OrderFlowTest, RunSeed0) { run(0); }
 
-TEST(OrderFlowTest, RunSeed1) {
-  run(1);
-}
+TEST(OrderFlowTest, RunSeed1) { run(1); }
 
-TEST(OrderFlowTest, RunSeed2) {
-  run(2);
-}
+TEST(OrderFlowTest, RunSeed2) { run(2); }
 
-TEST(OrderFlowTest, RunRandomSeed) {
-  run(get_random_seed());
-}
+TEST(OrderFlowTest, RunRandomSeed) { run(get_random_seed()); }

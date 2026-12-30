@@ -1,6 +1,8 @@
-#include <gtest/gtest.h>
-#include "builders.hpp"
 #include "repr.hpp"
+
+#include <gtest/gtest.h>
+
+#include "builders.hpp"
 
 using namespace tpz;
 using namespace tpz::test;
@@ -23,9 +25,7 @@ TEST(ReprTest, NewMarketBuy) {
   EXPECT_EQ("BUY 40 MARKET", repr(bidm(Qty(40))));
 }
 
-TEST(ReprTest, Cancel) {
-  EXPECT_EQ("CANCEL 2", repr(Cancel(OrderId(2))));
-}
+TEST(ReprTest, Cancel) { EXPECT_EQ("CANCEL 2", repr(Cancel(OrderId(2)))); }
 
 TEST(ReprTest, NewLimitPostOnly) {
   EXPECT_EQ("BUY 5 @ 10124 PO",
@@ -33,9 +33,8 @@ TEST(ReprTest, NewLimitPostOnly) {
 }
 
 TEST(ReprTest, NewLimitSmartPostOnly) {
-  EXPECT_EQ("SELL 10 @ 10125 SPO",
-            repr(NewLimit(Side::Ask, Price(10125), Qty(10),
-                          Tif::SmartPostOnly)));
+  EXPECT_EQ("SELL 10 @ 10125 SPO", repr(NewLimit(Side::Ask, Price(10125),
+                                                 Qty(10), Tif::SmartPostOnly)));
 }
 
 TEST(ReprTest, Modify) {
@@ -111,15 +110,15 @@ TEST(ReprTest, Canceled) {
 }
 
 TEST(ReprTest, Modified) {
-  EXPECT_EQ("MODIFIED 3 5 @ 10124 -> 8 @ 10126",
-            repr(Modified(OrderId(3), Price(10124), Price(10126), Qty(5),
-                          Qty(8))));
+  EXPECT_EQ(
+      "MODIFIED 3 5 @ 10124 -> 8 @ 10126",
+      repr(Modified(OrderId(3), Price(10124), Price(10126), Qty(5), Qty(8))));
 }
 
 TEST(ReprTest, RejectedLimitInvalidQty) {
-  EXPECT_EQ("REJECTED BUY 0 @ 10124 INVALID QTY",
-            repr(Rejected(bid(Price(10124), Qty(0)),
-                          Rejected::Reason::InvalidQty)));
+  EXPECT_EQ(
+      "REJECTED BUY 0 @ 10124 INVALID QTY",
+      repr(Rejected(bid(Price(10124), Qty(0)), Rejected::Reason::InvalidQty)));
 }
 
 TEST(ReprTest, RejectedMarketInvalidQty) {
@@ -128,12 +127,13 @@ TEST(ReprTest, RejectedMarketInvalidQty) {
 }
 
 TEST(ReprTest, RejectedLimitInvalidPrice) {
-  EXPECT_EQ("REJECTED BUY 5 @ 0 INVALID PRICE",
-            repr(Rejected(bid(Price(0), Qty(5)),
-                          Rejected::Reason::InvalidPrice)));
+  EXPECT_EQ(
+      "REJECTED BUY 5 @ 0 INVALID PRICE",
+      repr(Rejected(bid(Price(0), Qty(5)), Rejected::Reason::InvalidPrice)));
 }
 
 TEST(ReprTest, RejectedCancelNotFound) {
-  EXPECT_EQ("REJECTED CANCEL 99 NOT FOUND",
-            repr(Rejected(Cancel(OrderId(99)), Rejected::Reason::OrderIdNotFound)));
+  EXPECT_EQ(
+      "REJECTED CANCEL 99 NOT FOUND",
+      repr(Rejected(Cancel(OrderId(99)), Rejected::Reason::OrderIdNotFound)));
 }

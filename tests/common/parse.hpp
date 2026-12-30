@@ -7,8 +7,8 @@
 #include <stdexcept>
 #include <string_view>
 #include <system_error>
-#include <vector>
 #include <topaz/order_book.hpp>
+#include <vector>
 
 namespace tpz::test {
 
@@ -147,7 +147,8 @@ inline Rejected::Reason parse_reason(Tokens& t) {
     std::string_view what = t.next();
     if (what == "QTY") return Rejected::Reason::InvalidQty;
     if (what == "PRICE") return Rejected::Reason::InvalidPrice;
-    t.fail(std::format("expected QTY or PRICE after INVALID, got \"{}\"", what));
+    t.fail(
+        std::format("expected QTY or PRICE after INVALID, got \"{}\"", what));
   }
   if (tok == "NOT") {
     t.expect("FOUND");
