@@ -6,12 +6,10 @@
 #include <filesystem>
 #include <stdexcept>
 #include <fstream>
-
 #include <gtest/gtest.h>
-
+#include <topaz/types.hpp>
 #include "book_concept.hpp"
 #include "repr.hpp"
-#include "topaz/types.hpp"
 
 namespace fs = std::filesystem;
 

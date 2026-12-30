@@ -2,9 +2,7 @@
 #include <stdexcept>
 #include <variant>
 #include <vector>
-
 #include <gtest/gtest.h>
-
 #include "order_flow_gen.hpp"
 #include "print.hpp"
 

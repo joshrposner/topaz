@@ -14,7 +14,6 @@
 #include <utility>
 #include <variant>
 #include <vector>
-
 #include <topaz/defs.hpp>
 #include <topaz/types.hpp>
 
@@ -32,13 +31,13 @@ inline bool crosses(Side side, Price level_price, Price limit) {
   std::unreachable();
 }
 
-inline void emit_event(std::vector<Event>* out, Event e) {
+inline void emit(std::vector<Event>* out, Event e) {
   if (out) out->push_back(e);
 }
 
-template <class Book>
-std::vector<Level> levels_of(
-    const Book& book, const std::unordered_map<OrderId, RestingOrder>& orders) {
+template <class Map>
+std::vector<Level> levels_help(
+    const Map& book, const std::unordered_map<OrderId, RestingOrder>& orders) {
   std::vector<Level> out;
   out.reserve(book.size());
   for (const auto& [price, ids] : book) {
@@ -53,8 +52,8 @@ std::vector<Level> levels_of(
   return out;
 }
 
-template <class Book>
-void remove_from_level(Book& book, Price price, OrderId id) {
+template <class Map>
+void remove_from_level(Map& book, Price price, OrderId id) {
   auto itp = book.find(price);
   TPZ_ASSERT(itp != book.end());
 
@@ -106,23 +105,23 @@ Qty sweep_book(Book& book, std::unordered_map<OrderId, RestingOrder>& orders,
 
       RestingOrder& order = ito->second;
       if (order.qty >= qty) {
-        emit_event(out, Filled(id, side, price, qty));
-        emit_event(out, Filled(order.id, order.side, price, qty));
+        emit(out, Filled(id, side, price, qty));
+        emit(out, Filled(order.id, order.side, price, qty));
         order.qty -= qty;
         qty = Qty(0);
-        emit_event(out, Fulfilled(id));
+        emit(out, Fulfilled(id));
         if (order.qty == Qty(0)) {
-          emit_event(out, Fulfilled(order.id));
+          emit(out, Fulfilled(order.id));
           orders.erase(ito);
           iti = ids.erase(iti);
         }
         break;
       } else if (qty > order.qty) {
-        emit_event(out, Filled(id, side, price, order.qty));
-        emit_event(out, Filled(order.id, order.side, price, order.qty));
+        emit(out, Filled(id, side, price, order.qty));
+        emit(out, Filled(order.id, order.side, price, order.qty));
         qty -= order.qty;
         order.qty = Qty(0);
-        emit_event(out, Fulfilled(order.id));
+        emit(out, Fulfilled(order.id));
         orders.erase(ito);
         iti = ids.erase(iti);
       }
@@ -166,9 +165,9 @@ class ReferenceBook {
   [[nodiscard]] std::vector<Level> levels(Side side) const {
     switch (side) {
       case Side::Ask:
-        return reference_detail::levels_of(sell_orders_, orders_);
+        return reference_detail::levels_help(sell_orders_, orders_);
       case Side::Bid:
-        return reference_detail::levels_of(buy_orders_, orders_);
+        return reference_detail::levels_help(buy_orders_, orders_);
     }
     std::unreachable();
   }
@@ -184,7 +183,7 @@ class ReferenceBook {
     auto it = orders_.find(c.id);
 
     if (it == orders_.end()) {
-      emit(out, Rejected(c, Rejected::Reason::OrderIdNotFound));
+      reference_detail::emit(out,Rejected(c, Rejected::Reason::OrderIdNotFound));
       return;
     }
 
@@ -202,30 +201,30 @@ class ReferenceBook {
 
     orders_.erase(it);
 
-    emit(out, Canceled(order.id));
+    reference_detail::emit(out,Canceled(order.id));
   }
 
   void modify(Modify m, std::vector<Event>* out) {
     if (m.new_price <= Price(0)) {
-      emit(out, Rejected(m, Rejected::Reason::InvalidPrice));
+      reference_detail::emit(out,Rejected(m, Rejected::Reason::InvalidPrice));
       return;
     }
     if (m.new_qty <= Qty(0)) {
-      emit(out, Rejected(m, Rejected::Reason::InvalidQty));
+      reference_detail::emit(out,Rejected(m, Rejected::Reason::InvalidQty));
       return;
     }
 
     auto it = orders_.find(m.id);
 
     if (it == orders_.end()) {
-      emit(out, Rejected(m, Rejected::Reason::OrderIdNotFound));
+      reference_detail::emit(out,Rejected(m, Rejected::Reason::OrderIdNotFound));
       return;
     }
 
     RestingOrder& order = it->second;
 
     if (m.new_price != order.price || m.new_qty > order.qty) {
-      emit(out, Modified(m.id, order.price, m.new_price, order.qty, m.new_qty));
+      reference_detail::emit(out,Modified(m.id, order.price, m.new_price, order.qty, m.new_qty));
 
       switch (order.side) {
         case Side::Ask:
@@ -244,10 +243,10 @@ class ReferenceBook {
           break;
       }
     } else if (m.new_qty == order.qty) {
-      emit(out, Rejected(m, Rejected::Reason::ModifyNoChanges));
+      reference_detail::emit(out,Rejected(m, Rejected::Reason::ModifyNoChanges));
       return;
     } else {
-      emit(out, Modified(m.id, order.price, m.new_price, order.qty, m.new_qty));
+      reference_detail::emit(out,Modified(m.id, order.price, m.new_price, order.qty, m.new_qty));
       order.qty = m.new_qty;
     }
 
@@ -270,34 +269,34 @@ class ReferenceBook {
 
   void dispatch(NewLimit order, std::vector<Event>* out) {
     if (order.qty <= Qty(0)) {
-      emit(out, Rejected(order, Rejected::Reason::InvalidQty));
+      reference_detail::emit(out,Rejected(order, Rejected::Reason::InvalidQty));
       return;
     }
     if (order.price <= Price(0)) {
-      emit(out, Rejected(order, Rejected::Reason::InvalidPrice));
+      reference_detail::emit(out,Rejected(order, Rejected::Reason::InvalidPrice));
       return;
     }
 
     switch (order.tif) {
       case Tif::GoodTilCancel: {
         OrderId id = gen_id();
-        emit(out, Accepted(id, order));
+        reference_detail::emit(out,Accepted(id, order));
         Qty rem = sweep(id, order.side, order.price, order.qty, out);
         rest(id, order.side, order.price, rem);
         break;
       }
       case Tif::ImmediateOrCancel: {
         OrderId id = gen_id();
-        emit(out, Accepted(id, order));
+        reference_detail::emit(out,Accepted(id, order));
         Qty rem = sweep(id, order.side, order.price, order.qty, out);
-        if (rem > Qty(0)) emit(out, Canceled(id));
+        if (rem > Qty(0)) reference_detail::emit(out,Canceled(id));
         break;
       }
       case Tif::FillOrKill: {
         OrderId id = gen_id();
-        emit(out, Accepted(id, order));
+        reference_detail::emit(out,Accepted(id, order));
         if (!can_fulfill(order.side, order.price, order.qty)) {
-          emit(out, Canceled(id));
+          reference_detail::emit(out,Canceled(id));
           break;
         }
         sweep(id, order.side, order.price, order.qty, out);
@@ -305,7 +304,7 @@ class ReferenceBook {
       }
       case Tif::PostOnly: {
         if (any_fill(order.side, order.price))
-          emit(out, Rejected(order, Rejected::Reason::PostOnlyFills));
+          reference_detail::emit(out,Rejected(order, Rejected::Reason::PostOnlyFills));
         else
           dispatch(NewLimit(order.side, order.price, order.qty,
                             Tif::GoodTilCancel),
@@ -345,12 +344,12 @@ class ReferenceBook {
 
   void dispatch(NewMarket order, std::vector<Event>* out) {
     if (order.qty <= Qty(0)) {
-      emit(out, Rejected(order, Rejected::Reason::InvalidQty));
+      reference_detail::emit(out,Rejected(order, Rejected::Reason::InvalidQty));
       return;
     }
 
     OrderId id = gen_id();
-    emit(out, Accepted(id, order));
+    reference_detail::emit(out,Accepted(id, order));
 
     Price price_max = std::numeric_limits<Price>::max();
     Price price_min = std::numeric_limits<Price>::min();
@@ -359,12 +358,12 @@ class ReferenceBook {
     switch (order.tif) {
       case MarketTif::ImmediateOrCancel: {
         Qty rem = sweep(id, order.side, sentinel_price, order.qty, out);
-        if (rem > Qty(0)) emit(out, Canceled(id));
+        if (rem > Qty(0)) reference_detail::emit(out,Canceled(id));
         break;
       }
       case MarketTif::FillOrKill: {
         if (!can_fulfill(order.side, sentinel_price, order.qty)) {
-          emit(out, Canceled(id));
+          reference_detail::emit(out,Canceled(id));
           break;
         }
         sweep(id, order.side, sentinel_price, order.qty, out);
@@ -426,10 +425,6 @@ class ReferenceBook {
         buy_orders_[price].push_back(id);
         break;
     }
-  }
-
-  void emit(std::vector<Event>* out, Event e) {
-    if (out) out->push_back(e);
   }
 };
 

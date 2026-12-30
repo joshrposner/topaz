@@ -1,10 +1,15 @@
 #include <limits>
-#include <print>
+#include <utility>
 #include <topaz/defs.hpp>
 #include <topaz/order_book.hpp>
-#include <utility>
 
 namespace tpz {
+
+namespace {
+void emit(std::vector<Event>* out, Event e) {
+  if (out) out->push_back(e);
+}
+} // namespace
 
 // Responsible only for emission of `Rejected`/`Accepted` and `Canceled` for
 // IOC/FOK. Post-only orders that pass their check are re-dispatched as GTC.
@@ -138,12 +143,6 @@ bool crosses(Side side, Price level_price, Price limit) {
 }  // namespace
 
 namespace {
-// Same as `OrderBook::emit`, which the free helpers below can't call because
-// it's private.
-void emit_event(std::vector<Event>* out, Event e) {
-  if (out) out->push_back(e);
-}
-
 // Per-side implementation of `OrderBook::can_fulfill`. `Book` is the opposite
 // side's map. No emissions.
 template <class Book>
@@ -192,13 +191,13 @@ Qty sweep_book(Book& book, std::unordered_map<OrderId, RestingOrder>& orders,
       if (order.qty >= qty) {
         // sufficient quantity, incoming order fulfilled, resting order
         // partially filled (or resting order fulfilled if equal qtys)
-        emit_event(out, Filled(id, side, price, qty));
-        emit_event(out, Filled(order.id, order.side, price, qty));
+        emit(out, Filled(id, side, price, qty));
+        emit(out, Filled(order.id, order.side, price, qty));
         order.qty -= qty;
         qty = Qty(0);
-        emit_event(out, Fulfilled(id));
+        emit(out, Fulfilled(id));
         if (order.qty == Qty(0)) {
-          emit_event(out, Fulfilled(order.id));
+          emit(out, Fulfilled(order.id));
           orders.erase(ito);
           iti = ids.erase(iti);
         }
@@ -206,11 +205,11 @@ Qty sweep_book(Book& book, std::unordered_map<OrderId, RestingOrder>& orders,
       } else if (qty > order.qty) {
         // insufficient quantity, incoming order partially filled, resting order
         // fulfilled
-        emit_event(out, Filled(id, side, price, order.qty));
-        emit_event(out, Filled(order.id, order.side, price, order.qty));
+        emit(out, Filled(id, side, price, order.qty));
+        emit(out, Filled(order.id, order.side, price, order.qty));
         qty -= order.qty;
         order.qty = Qty(0);
-        emit_event(out, Fulfilled(order.id));
+        emit(out, Fulfilled(order.id));
         orders.erase(ito);
         iti = ids.erase(iti);
       }

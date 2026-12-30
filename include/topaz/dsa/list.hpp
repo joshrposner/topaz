@@ -4,8 +4,7 @@
 #include <iterator>
 #include <memory>
 #include <utility>
-
-#include "../defs.hpp"
+#include <topaz/defs.hpp>
 
 namespace tpz::dsa {
 

@@ -1,12 +1,10 @@
 #pragma once
 
-#include <gtest/gtest.h>
-
 #include <cstddef>
 #include <unordered_map>
-
-#include "topaz/order_book.hpp"
-#include "topaz/types.hpp"
+#include <gtest/gtest.h>
+#include <topaz/order_book.hpp>
+#include <topaz/types.hpp>
 
 namespace tpz::test {
 

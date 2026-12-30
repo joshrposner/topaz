@@ -4,7 +4,6 @@
 #include <utility>
 #include <variant>
 #include <vector>
-
 #include <topaz/order_book.hpp>
 
 // These stay in tpz, not tpz::test: GoogleTest finds operator<< and PrintTo by

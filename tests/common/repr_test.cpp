@@ -1,5 +1,4 @@
 #include <gtest/gtest.h>
-
 #include "builders.hpp"
 #include "repr.hpp"
 

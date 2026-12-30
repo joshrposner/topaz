@@ -2,11 +2,9 @@
 
 #include <sstream>
 #include <string>
-
-#include <topaz/order_book.hpp>
-#include <utility>
 #include <variant>
-#include "topaz/types.hpp"
+#include <topaz/order_book.hpp>
+#include <topaz/types.hpp>
 
 namespace tpz::test {
 

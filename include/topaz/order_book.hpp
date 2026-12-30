@@ -4,8 +4,7 @@
 #include <map>
 #include <unordered_map>
 #include <vector>
-
-#include "types.hpp"
+#include <topaz/types.hpp>
 
 namespace tpz {
 
@@ -70,9 +69,6 @@ class OrderBook {
 
   /// Helper to rest the remainder of an order.
   void rest(OrderId id, Side side, Price price, Qty rem);
-
-  /// Helper to emit events. Called by other helpers.
-  void emit(std::vector<Event>* out, Event e);
 };
 
 }  // namespace tpz

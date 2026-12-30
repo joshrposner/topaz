@@ -29,16 +29,12 @@
 #include <string>
 #include <variant>
 #include <vector>
-
 #include <gtest/gtest.h>
-
 #include <topaz/order_book.hpp>
 #include <topaz/defs.hpp>
-
 #include "parse.hpp"
 #include "builders.hpp"
 #include "print.hpp"  // GTest printers for Event lists, RestingOrder, Level
-#include "repr.hpp"
 
 namespace tpz::test {
 

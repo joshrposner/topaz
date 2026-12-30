@@ -8,7 +8,6 @@
 #include <string_view>
 #include <system_error>
 #include <vector>
-
 #include <topaz/order_book.hpp>
 
 namespace tpz::test {

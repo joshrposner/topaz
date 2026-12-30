@@ -1,11 +1,7 @@
 #pragma once
 
-#include <concepts>
-#include <unordered_map>
 #include <vector>
-
 #include <gtest/gtest.h>
-
 #include <topaz/types.hpp>
 #include "book_concept.hpp"
 #include "repr.hpp"

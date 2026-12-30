@@ -1,9 +1,15 @@
 #include <algorithm>
+#include <utility>
 #include <topaz/defs.hpp>
 #include <topaz/order_book.hpp>
-#include <utility>
 
 namespace tpz {
+
+namespace {
+void emit(std::vector<Event>* out, Event e) {
+  if (out) out->push_back(e);
+}
+} // namespace
 
 OrderBook::OrderBook() noexcept : next_id_(OrderId(1)) {}
 
@@ -27,9 +33,9 @@ const std::unordered_map<OrderId, RestingOrder>& OrderBook::orders() const {
 
 namespace {
 // Per-side implementation of `OrderBook::levels`. `Book` is one side's map.
-template <class Book>
-std::vector<Level> levels_of(
-    const Book& book, const std::unordered_map<OrderId, RestingOrder>& orders) {
+template <class Map>
+std::vector<Level> levels_help(
+    const Map& book, const std::unordered_map<OrderId, RestingOrder>& orders) {
   std::vector<Level> out;
   out.reserve(book.size());
   for (const auto& [price, ids] : book) {
@@ -48,9 +54,9 @@ std::vector<Level> levels_of(
 std::vector<Level> OrderBook::levels(Side side) const {
   switch (side) {
     case Side::Ask:
-      return levels_of(sell_orders_, orders_);
+      return levels_help(sell_orders_, orders_);
     case Side::Bid:
-      return levels_of(buy_orders_, orders_);
+      return levels_help(buy_orders_, orders_);
   }
   std::unreachable();
 }
@@ -64,8 +70,8 @@ namespace {
 // Per-side implementation of the level removal in `OrderBook::cancel`. `Book`
 // is the order's own side's map. Removes the level if it becomes empty. No
 // emissions.
-template <class Book>
-void remove_from_level(Book& book, Price price, OrderId id) {
+template <class Map>
+void remove_from_level(Map& book, Price price, OrderId id) {
   auto itp = book.find(price);
   TPZ_ASSERT(itp != book.end());  // this would be an internal error
 
@@ -164,10 +170,6 @@ void OrderBook::modify(Modify m, std::vector<Event>* out) {
 
     orders_.erase(it);
   }
-}
-
-void OrderBook::emit(std::vector<Event>* out, Event e) {
-  if (out) out->push_back(e);
 }
 
 }  // namespace tpz
