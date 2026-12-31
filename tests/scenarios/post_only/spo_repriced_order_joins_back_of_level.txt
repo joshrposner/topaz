@@ -1,0 +1,15 @@
+@book deep
+
+> BUY 5 @ 101 SPO
+| ACCEPTED 9 BUY 5 @ 100
+# #9 queues behind #1 and #2 at 100
+> SELL 15 @ 100
+| ACCEPTED 10 SELL 15 @ 100
+| FILLED 10 ASK 5 @ 100
+| FILLED 1 BID 5 @ 100
+| FULFILLED 1
+| FILLED 10 ASK 10 @ 100
+| FILLED 2 BID 10 @ 100
+| FULFILLED 10
+| FULFILLED 2
+? order 9 BID 5 @ 100

@@ -1,0 +1,11 @@
+@book empty
+
+> BUY 10 @ 9223372036854775807
+| ACCEPTED 1 BUY 10 @ 9223372036854775807
+
+# One tick above the best bid would overflow
+> SELL 5 @ 100 SPO
+| REJECTED SELL 5 @ 100 SPO CANNOT REPRICE
+? order 1 BID 10 @ 9223372036854775807
+? orders 1
+? levels ASK

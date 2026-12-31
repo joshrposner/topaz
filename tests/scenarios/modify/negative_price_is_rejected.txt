@@ -1,0 +1,5 @@
+@book deep
+
+> MODIFY 1 5 @ -3
+| REJECTED MODIFY 1 5 @ -3 INVALID PRICE
+? unchanged

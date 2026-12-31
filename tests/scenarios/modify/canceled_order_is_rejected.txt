@@ -1,0 +1,6 @@
+@book spread
+
+> CANCEL 1
+*
+> MODIFY 1 10 @ 98
+| REJECTED MODIFY 1 10 @ 98 NOT FOUND

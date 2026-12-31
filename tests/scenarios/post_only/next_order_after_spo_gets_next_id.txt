@@ -1,0 +1,6 @@
+@book spread
+
+> BUY 5 @ 101 SPO
+*
+> BUY 1 @ 98
+| ACCEPTED 4 BUY 1 @ 98

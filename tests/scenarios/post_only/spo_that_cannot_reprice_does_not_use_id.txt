@@ -1,0 +1,8 @@
+@book empty
+
+> SELL 10 @ 1
+*
+> BUY 5 @ 2 SPO
+*
+> SELL 5 @ 3
+| ACCEPTED 2 SELL 5 @ 3

@@ -54,7 +54,7 @@ Goal: a simple order book using standard containers that matches limit orders co
 - [X] Reject invalid input (zero qty, unknown id on cancel) with a `Rejected` event; duplicate ids are impossible because the book assigns ids
 - [X] Delete the `placeholder` files
 
-**Tests** (`tests/engine/`): one test per rule, written before or alongside the code
+**Tests** (`tests/`): one test per rule, written before or alongside the code
 - [X] Non-crossing order rests at the correct level
 - [X] Crossing order fills fully against one resting order
 - [X] Partial fill: incoming larger than resting, and resting larger than incoming
@@ -74,15 +74,15 @@ Goal: a simple order book using standard containers that matches limit orders co
 Goal: confidence that later optimizations don't break anything.
 
 **Learn**
-- [ ] **Differential testing**: run two implementations on the same input and assert identical output
-- [ ] **Golden/snapshot tests**: a recorded input sequence and its expected event output
+- [X] **Differential testing**: run two implementations on the same input and assert identical output
+- [X] **Golden/snapshot tests**: a recorded input sequence and its expected event output
 
 **Build**
-- [ ] A simple text format for scripted scenarios (e.g. `BUY 100 @ 10125 id=1`) plus a parser in `tests/common/`
-- [ ] Scenario-driven tests that compare emitted events against expected events
-- [ ] A random order-flow generator with a fixed seed (reproducible)
-- [ ] Book invariant checker: best bid < best ask, no empty levels, quantities positive, per-level totals add up
-- [ ] Keep the Phase 1 naive book around as the **reference implementation** for differential tests later
+- [X] A simple text format for scripted scenarios (e.g. `BUY 100 @ 10125`) plus a parser in `tests/common/`
+- [X] Scenario-driven tests that compare emitted events against expected events
+- [X] A random order-flow generator with a fixed seed (reproducible)
+- [X] Book invariant checker: best bid < best ask, no empty levels, quantities positive, per-level totals add up
+- [X] Keep the Phase 1 naive book around as the **reference implementation** for differential tests later
 
 ---
 
@@ -91,17 +91,16 @@ Goal: confidence that later optimizations don't break anything.
 **Learn**
 - [X] **Market order**: what to do when there isn't enough liquidity. Decided: the client picks via `MarketTif` (IOC cancels the remainder, FOK kills the whole order); market + GTC can't be represented
 - [X] **Time in force**: GTC (good till cancel), **IOC** (immediate or cancel: fill what you can, cancel the rest), **FOK** (fill or kill: all or nothing)
-- [ ] **Post-only**: reject (or reprice) if it would trade immediately; used by makers
-- [ ] **Modify / cancel-replace**: when does an order *lose* its time priority? (Commonly: a price change or quantity increase loses it, a quantity decrease keeps it.)
-- [ ] *(Optional)* **Self-trade prevention**: don't let a trader match against their own order
+- [X] **Post-only**: reject (or reprice) if it would trade immediately; used by makers
+- [X] **Modify / cancel-replace**: when does an order *lose* its time priority? (Commonly: a price change or quantity increase loses it, a quantity decrease keeps it.)
 
 **Build + test each**
 - [X] Market orders (IOC and FOK), implemented as a sweep with a sentinel limit price
 - [X] IOC (limit and market)
 - [X] FOK (limit and market), with a read-only `can_fulfill` check *before* mutating the book
-- [ ] Post-only
-- [ ] Modify with correct priority rules
-- [ ] Record your priority-rule choices in `docs/decisions.md`
+- [X] Post-only (reject and smart/reprice)
+- [X] Modify with correct priority rules
+- [X] Record your priority-rule choices in `docs/decisions.md`
 
 ---
 
@@ -115,7 +114,7 @@ Goal: numbers to beat before you change any data structures.
 - [ ] Why benchmarks need realistic workloads: most real orders are placed near the top of book, and most get cancelled
 - [ ] Basic profiling on your platform (Visual Studio profiler, `perf` on Linux, or Tracy)
 
-**Build** (`bench/engine/`)
+**Build** (`bench/`)
 - [ ] Workload generator: configurable mix of add/cancel/match, prices clustered near mid
 - [ ] `bm_add_non_crossing`, `bm_cancel`, `bm_match_sweep`, `bm_mixed_workload`
 - [ ] Per-operation latency histogram (custom harness or Benchmark counters)

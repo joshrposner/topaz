@@ -7,6 +7,10 @@
 
 namespace tpz {
 
+typedef std::int64_t i64;
+typedef std::uint64_t u64;
+typedef unsigned char u8;
+
 /// @brief Integer wrapper that makes each @p Tag a distinct,
 /// non-interchangeable type.
 ///
@@ -24,7 +28,7 @@ template <typename Tag>
 class StrongInt {
  public:
   /// @brief Underlying integer representation.
-  using Rep = std::int64_t;
+  using Rep = i64;
 
   /// @brief Creates a value of zero.
   constexpr StrongInt() : val_(0) {};
@@ -70,7 +74,8 @@ struct OrderIdTag {};
 using Price = StrongInt<PriceTag>;
 /// @brief Order quantity in whole units.
 using Qty = StrongInt<QtyTag>;
-/// @brief Client-assigned order identifier. A Cancel uses it to find its order.
+/// @brief Book-assigned order identifier, reported in `Accepted`. A Cancel or
+/// Modify uses it to find its order.
 using OrderId = StrongInt<OrderIdTag>;
 
 /// @brief Side of the book an order belongs to.
@@ -79,9 +84,12 @@ enum class Side {
   Ask,  ///< Sell order.
 };
 
-/// @brief Time in force for a limit order: what happens to any part of it that
-/// does not fill on
-///        arrival.
+/// @brief Time in force for a limit order: what happens when it does not fill
+/// on arrival.
+///
+/// The post-only values are strictly execution instructions rather than times
+/// in force, but post-only is only valid with GTC semantics, so folding them in
+/// here keeps invalid combinations (post-only IOC/FOK) unrepresentable.
 enum class Tif {
   /// Fill what is possible now; the remainder rests on the book until filled or
   /// cancelled.
@@ -90,6 +98,13 @@ enum class Tif {
   ImmediateOrCancel,
   /// Fill the entire quantity now, or cancel the whole order with no fills.
   FillOrKill,
+  /// Post-only: rest like GTC, but reject the whole order if it would trade on
+  /// arrival.
+  PostOnly,
+  /// Smart post-only: rest like GTC; if it would trade on arrival, reprice it
+  /// to one tick inside the best opposite price so that it rests instead. If
+  /// that price is not valid, reject the whole order.
+  SmartPostOnly,
 };
 
 /// @brief Time in force for a market order. Same meanings as the matching Tif
@@ -141,8 +156,20 @@ struct Cancel {
   friend bool operator==(const Cancel&, const Cancel&) = default;
 };
 
+/// @brief Request to modify the resting order with @c id.
+///
+/// Any change in price or an increase in quantity will lose time priority.
+/// A decrease in quantity will keep time priority.
+struct Modify {
+  OrderId id;
+  Price new_price;
+  Qty new_qty;
+
+  friend bool operator==(const Modify&, const Modify&) = default;
+};
+
 /// @brief Any request the engine accepts.
-using Request = std::variant<NewLimit, NewMarket, Cancel>;
+using Request = std::variant<NewLimit, NewMarket, Cancel, Modify>;
 
 /// @brief Order waiting on the book to be matched.
 struct RestingOrder {
@@ -162,6 +189,62 @@ struct Level {
 
   friend bool operator==(const Level&, const Level&) = default;
 };
+
+struct Accepted {
+  OrderId id;  // assigned by the book
+  Request request;
+
+  friend bool operator==(const Accepted&, const Accepted&) = default;
+};
+
+struct Filled {
+  OrderId id;
+  Side side;
+  Price price;
+  Qty qty;
+
+  friend bool operator==(const Filled&, const Filled&) = default;
+};
+
+struct Fulfilled {
+  OrderId id;
+
+  friend bool operator==(const Fulfilled&, const Fulfilled&) = default;
+};
+
+struct Canceled {
+  OrderId id;
+
+  friend bool operator==(const Canceled&, const Canceled&) = default;
+};
+
+struct Modified {
+  OrderId id;
+  Price old_price, new_price;
+  Qty old_qty, new_qty;
+
+  friend bool operator==(const Modified&, const Modified&) = default;
+};
+
+struct Rejected {
+  enum class Reason {
+    InvalidQty,
+    InvalidPrice,
+    OrderIdNotFound,
+    ModifyNoChanges,
+    PostOnlyFills,
+    /// A smart post-only order would trade, and one tick inside the best
+    /// opposite price is not a valid price (0 or less, or past the maximum).
+    CannotReprice,
+  };
+  Request request;
+  Reason reason;
+
+  friend bool operator==(const Rejected&, const Rejected&) = default;
+};
+
+using Event =
+    std::variant<Accepted, Filled, Fulfilled, Canceled, Modified, Rejected>;
 
 /// @brief Helper utility to match variants
 template <class... Ts>

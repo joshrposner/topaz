@@ -1,0 +1,10 @@
+@book deep
+
+> MODIFY 5 5 @ 99
+| MODIFIED 5 5 @ 101 -> 5 @ 99
+| FILLED 5 ASK 5 @ 100
+| FILLED 1 BID 5 @ 100
+| FULFILLED 5
+| FULFILLED 1
+? no order 5
+? no order 1

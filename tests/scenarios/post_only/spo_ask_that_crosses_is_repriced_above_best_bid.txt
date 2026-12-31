@@ -1,0 +1,6 @@
+@book spread
+
+> SELL 5 @ 99 SPO
+| ACCEPTED 3 SELL 5 @ 100
+? order 3 ASK 5 @ 100
+? order 1 BID 10 @ 99

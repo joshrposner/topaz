@@ -1,0 +1,12 @@
+@book deep
+
+> MODIFY 5 2 @ 101
+| MODIFIED 5 5 @ 101 -> 2 @ 101
+# #5 is still first at 101
+> BUY 2 @ 101
+| ACCEPTED 9 BUY 2 @ 101
+| FILLED 9 BID 2 @ 101
+| FILLED 5 ASK 2 @ 101
+| FULFILLED 9
+| FULFILLED 5
+? order 6 ASK 10 @ 101

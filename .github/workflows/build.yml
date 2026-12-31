@@ -1,8 +1,6 @@
 name: build
 
 on:
-  push:
-    branches: [ "dev", "release" ]
   pull_request:
     branches: [ "release" ]
   workflow_dispatch:
@@ -65,6 +63,9 @@ jobs:
     - name: Build
       run: cmake --build ${{ steps.strings.outputs.build-output-dir }} --config ${{ matrix.build_type }} --parallel
 
+    - name: Test
+      run: ctest --test-dir ${{ steps.strings.outputs.build-output-dir }} --build-config ${{ matrix.build_type }} --output-on-failure
+
   sanitizers:
     runs-on: ubuntu-latest
 
@@ -88,3 +89,7 @@ jobs:
 
     - name: Test
       run: ctest --test-dir ${{ github.workspace }}/build-debug --output-on-failure
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true

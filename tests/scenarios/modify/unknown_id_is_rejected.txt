@@ -1,0 +1,5 @@
+@book spread
+
+> MODIFY 99 5 @ 100
+| REJECTED MODIFY 99 5 @ 100 NOT FOUND
+? unchanged

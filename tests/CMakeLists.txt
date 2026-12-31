@@ -15,8 +15,14 @@ FetchContent_MakeAvailable(googletest)
 include(GoogleTest)
 
 add_executable(tpz_tests
+  common/repr_test.cpp
+  common/parse_test.cpp
+  common/order_flow_gen_test.cpp
   dsa/list_test.cpp
-  engine/order_book_test.cpp
+  scenario_test.cpp
+  order_flow_test.cpp
+  snapshot_test.cpp
+  differential_test.cpp
 )
 
 target_link_libraries(tpz_tests
@@ -25,6 +31,11 @@ target_link_libraries(tpz_tests
     tpz_options
     GTest::gtest_main
 )
+
+target_compile_definitions(tpz_tests PRIVATE
+  _CRT_SECURE_NO_WARNINGS # suppress std::getenv deprecated
+  TPZ_SCENARIO_DIR="${CMAKE_CURRENT_SOURCE_DIR}/scenarios"
+  TPZ_SNAPSHOT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/snapshots")
 
 tpz_copy_asan_runtime(tpz_tests)
 

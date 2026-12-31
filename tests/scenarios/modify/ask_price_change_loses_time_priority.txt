@@ -1,0 +1,15 @@
+@book deep
+
+> MODIFY 5 5 @ 102
+| MODIFIED 5 5 @ 101 -> 5 @ 102
+# #5 now queues behind #7 at 102
+> BUY 12 @ 102
+| ACCEPTED 9 BUY 12 @ 102
+| FILLED 9 BID 10 @ 101
+| FILLED 6 ASK 10 @ 101
+| FULFILLED 6
+| FILLED 9 BID 2 @ 102
+| FILLED 7 ASK 2 @ 102
+| FULFILLED 9
+? order 7 ASK 8 @ 102
+? order 5 ASK 5 @ 102

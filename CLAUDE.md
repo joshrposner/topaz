@@ -8,7 +8,7 @@ Context for Claude Code (and humans) working in this repository.
 
 The repo contains:
 
-- **`tpz::eng`**: the core engine — order book, matching logic, order types, and event output.
+- **`tpz`**: the core engine — order book, matching logic, order types, and event output. Lives directly in the top-level namespace.
 - **`tpz::dsa`**: purpose-built data structures used by the engine (written from scratch, no third-party containers on the hot path).
 - **`tpz::net`**: networking layer for order entry and market data, derived from [Garnet](https://github.com/jopo86/garnet).
 - **Example app**: a Dear ImGui GUI that visualizes the book and lets you submit orders.
@@ -16,7 +16,7 @@ The repo contains:
 ## Status
 
 <!-- Update this as the project moves. Keep it short. -->
-Early development. Build system and test/benchmark scaffolding in place. Current focus: core order book data structures and price-time priority matching.
+Phase 3 complete. Current focus: measuring the baseline (Phase 4).
 
 Progress is tracked in [`docs/roadmap.md`](docs/roadmap.md). Check it to see which phase is in progress and pitch explanations to match. Earlier phases deliberately use naive standard containers, so don't suggest Phase 5 optimizations while Phases 1–4 are still open.
 
@@ -24,29 +24,25 @@ Progress is tracked in [`docs/roadmap.md`](docs/roadmap.md). Check it to see whi
 
 ```
 CMakeLists.txt      root build (library target: topaz / topaz::topaz)
-include/topaz/      public headers
-    engine/             tpz::eng
+include/topaz/      public headers; core engine (tpz) directly here
     dsa/                tpz::dsa
     net/                tpz::net
 src/                implementation, mirrors include/topaz/
-    engine/
     dsa/
     net/
-tests/              GoogleTest unit tests (target: tpz_tests)
+tests/              GoogleTest unit tests (target: tpz_tests), mirrors include/topaz/
     CMakeLists.txt
-    engine/             mirrors include/topaz/
     dsa/
     net/
     common/             shared test helpers/fixtures (when needed)
-bench/              Google Benchmark benchmarks (target: tpz_bench)
+bench/              Google Benchmark benchmarks (target: tpz_bench), mirrors include/topaz/
     CMakeLists.txt
-    engine/
     dsa/
 examples/gui/       Dear ImGui example app
 docs/               design notes and decisions
 ```
 
-Tests and benchmarks have no `src/` layer; `.cpp` files sit next to their `CMakeLists.txt`, grouped by component once there are more than a few.
+Tests and benchmarks have no `src/` layer. Core engine tests and benchmarks sit directly next to their `CMakeLists.txt`; side-module ones go in the matching subdirectory (`tests/dsa/`).
 
 ## Build
 
@@ -66,7 +62,7 @@ cmake -S . -B build-debug -DCMAKE_BUILD_TYPE=Debug -DTPZ_ENABLE_SANITIZERS=ON
 cmake --build build-debug -j
 ```
 
-CMake options (all prefixed `TPZ_`): `TPZ_BUILD_TESTS`, `TPZ_BUILD_BENCH`, `TPZ_BUILD_EXAMPLES` (default ON when top-level), `TPZ_ENABLE_SANITIZERS`, `TPZ_WARNINGS_AS_ERRORS` (default OFF).
+CMake options (all prefixed `TPZ_`): `TPZ_BUILD_TESTS`, `TPZ_BUILD_BENCH` (default ON when top-level), `TPZ_BUILD_EXAMPLES`, `TPZ_ENABLE_SANITIZERS`, `TPZ_WARNINGS_AS_ERRORS` (default OFF).
 
 - Build out-of-source in `build*/` (gitignored).
 - Warnings and sanitizer flags live on the `tpz_options` interface target; link it to every first-party target, never to third-party code.
@@ -108,8 +104,8 @@ CMake options (all prefixed `TPZ_`): `TPZ_BUILD_TESTS`, `TPZ_BUILD_BENCH`, `TPZ_
 
 ### Namespaces and includes
 
-- Namespaces are abbreviated: `tpz::eng`, `tpz::dsa`, `tpz::net`.
-- Include paths use full names: `#include <topaz/engine/order_book.hpp>`. This mismatch with the namespaces is intentional; don't rename one to match the other.
+- The core engine lives directly in `tpz`; side modules get abbreviated sub-namespaces: `tpz::dsa`, `tpz::net`.
+- Directory structure matches namespaces: `tpz::OrderBook` is in `<topaz/order_book.hpp>`, `tpz::dsa::List` is in `<topaz/dsa/list.hpp>`. A new sub-namespace gets a matching subdirectory in `include/topaz/`, `src/`, `tests/`, and `bench/`.
 - No `using namespace` in headers.
 
 ### Formatting

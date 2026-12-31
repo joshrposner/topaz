@@ -1,0 +1,7 @@
+@book spread
+
+# fills #2
+> BUY 10 @ 101
+*
+> MODIFY 2 10 @ 102
+| REJECTED MODIFY 2 10 @ 102 NOT FOUND

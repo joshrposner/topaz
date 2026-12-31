@@ -1,0 +1,8 @@
+@book spread
+
+# #2 has 6 left
+> BUY 4 @ 101
+*
+> MODIFY 2 8 @ 101
+| MODIFIED 2 6 @ 101 -> 8 @ 101
+? order 2 ASK 8 @ 101

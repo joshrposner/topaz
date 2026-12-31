@@ -1,0 +1,6 @@
+@book deep
+
+> BUY 5 @ 103 SPO
+| ACCEPTED 9 BUY 5 @ 100
+? levels BID 100x20 99x10 98x20
+? levels ASK 101x15 102x10 103x20

@@ -38,7 +38,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(topaz
-  VERSION 0.1.0
+  VERSION 0.2.0
   DESCRIPTION "Low-latency limit order book and matching engine"
   LANGUAGES CXX
 )
@@ -46,7 +46,7 @@ project(topaz
 # ---------------------------------------------------------------------------
 # Options
 # ---------------------------------------------------------------------------
-option(TPZ_BUILD_EXAMPLES     "Build the Dear ImGui example app"      ${PROJECT_IS_TOP_LEVEL})
+option(TPZ_BUILD_EXAMPLES     "Build the Dear ImGui example app"      OFF)
 option(TPZ_BUILD_TESTS        "Build unit tests (GoogleTest)"         ${PROJECT_IS_TOP_LEVEL})
 option(TPZ_BUILD_BENCH        "Build benchmarks (Google Benchmark)"   ${PROJECT_IS_TOP_LEVEL})
 option(TPZ_ENABLE_SANITIZERS  "Enable ASan (+UBSan off Windows), Debug" OFF)
@@ -151,7 +151,7 @@ function(tpz_copy_asan_runtime target)
 endfunction()
 
 # ---------------------------------------------------------------------------
-# Library: topaz (tpz::eng, tpz::dsa, tpz::net)
+# Library: topaz (tpz, tpz::dsa, tpz::net)
 # Sources and headers are listed explicitly (no globbing).
 # ---------------------------------------------------------------------------
 add_library(topaz)
@@ -159,16 +159,15 @@ add_library(topaz::topaz ALIAS topaz)
 
 target_sources(topaz
   PRIVATE
-    src/engine/order_book.cpp
-    src/engine/match.cpp
+    src/order_book.cpp
+    src/match.cpp
   PUBLIC
     FILE_SET HEADERS
     BASE_DIRS include
     FILES
       include/topaz/defs.hpp
       include/topaz/types.hpp
-      include/topaz/engine/order_book.hpp
-      include/topaz/engine/event.hpp
+      include/topaz/order_book.hpp
       include/topaz/dsa/list.hpp
 )
 
