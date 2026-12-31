@@ -2,7 +2,7 @@
 #include <cassert>
 
 #define TPZ_VERSION_MAJOR 0
-#define TPZ_VERSION_MINOR 2
+#define TPZ_VERSION_MINOR 3
 #define TPZ_VERSION_PATCH 0
 
 #if defined(_WIN32)

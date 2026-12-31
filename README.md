@@ -8,7 +8,7 @@
   </a>
 </p>
 
-# Topaz (v0.2)
+# Topaz (v0.3)
 (Eventual) Low-latency C++ order book and matching engine, with custom containers and networking
 
 ## Features
