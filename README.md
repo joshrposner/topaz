@@ -3,9 +3,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/jopo86/topaz/actions/workflows/build.yml">
-    <img src="https://github.com/jopo86/topaz/actions/workflows/build.yml/badge.svg?branch=release" alt="Build status">
-  </a>
+  <a href="https://github.com/jopo86/topaz/actions/workflows/linux.yml"><img src="https://github.com/jopo86/topaz/actions/workflows/linux.yml/badge.svg?branch=release" alt="Linux"></a>
+  <a href="https://github.com/jopo86/topaz/actions/workflows/windows.yml"><img src="https://github.com/jopo86/topaz/actions/workflows/windows.yml/badge.svg?branch=release" alt="Windows"></a>
+  <a href="https://github.com/jopo86/topaz/actions/workflows/macos.yml"><img src="https://github.com/jopo86/topaz/actions/workflows/macos.yml/badge.svg?branch=release" alt="macOS"></a>
 </p>
 
 # Topaz (v0.3)
@@ -19,7 +19,7 @@
 ## Limitations
 - Engine uses naive containers and is not optimized yet
 - No networking or GUI yet
-
+how 
 ## Build
 From a fresh clone, configure, build, and test in release:
 ```
