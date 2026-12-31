@@ -39,6 +39,8 @@ inline std::string repr(Rejected::Reason r) {
       return "NO CHANGES";
     case Rejected::Reason::PostOnlyFills:
       return "POST-ONLY WOULD FILL";
+    case Rejected::Reason::CannotReprice:
+      return "CANNOT REPRICE";
   }
   std::unreachable();
 }

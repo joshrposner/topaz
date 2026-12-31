@@ -25,4 +25,4 @@
   } while (0)
 #endif
 
-#define TPZ_UNREACHABLE() TPZ_ASSERT(false && "reached unreachable code");
+#define TPZ_UNREACHABLE() TPZ_ASSERT(false && "reached unreachable code")

@@ -163,6 +163,10 @@ inline Rejected::Reason parse_reason(Tokens& t) {
     t.expect("FILL");
     return Rejected::Reason::PostOnlyFills;
   }
+  if (tok == "CANNOT") {
+    t.expect("REPRICE");
+    return Rejected::Reason::CannotReprice;
+  }
   t.fail(std::format("unknown rejection reason starting \"{}\"", tok));
 }
 

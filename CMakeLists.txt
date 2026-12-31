@@ -46,7 +46,7 @@ project(topaz
 # ---------------------------------------------------------------------------
 # Options
 # ---------------------------------------------------------------------------
-option(TPZ_BUILD_EXAMPLES     "Build the Dear ImGui example app"      ${PROJECT_IS_TOP_LEVEL})
+option(TPZ_BUILD_EXAMPLES     "Build the Dear ImGui example app"      OFF)
 option(TPZ_BUILD_TESTS        "Build unit tests (GoogleTest)"         ${PROJECT_IS_TOP_LEVEL})
 option(TPZ_BUILD_BENCH        "Build benchmarks (Google Benchmark)"   ${PROJECT_IS_TOP_LEVEL})
 option(TPZ_ENABLE_SANITIZERS  "Enable ASan (+UBSan off Windows), Debug" OFF)

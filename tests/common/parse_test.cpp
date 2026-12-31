@@ -111,6 +111,13 @@ TEST(ParseEventTest, RejectedPostOnlyFills) {
                      Rejected::Reason::PostOnlyFills)));
 }
 
+TEST(ParseEventTest, RejectedCannotReprice) {
+  EXPECT_EQ(parse_event("REJECTED BUY 5 @ 10125 SPO CANNOT REPRICE"),
+            Event(Rejected(
+                NewLimit(Side::Bid, Price(10125), Qty(5), Tif::SmartPostOnly),
+                Rejected::Reason::CannotReprice)));
+}
+
 TEST(ParseEventTest, RejectedLimitInvalidQty) {
   EXPECT_EQ(
       parse_event("REJECTED BUY 0 @ 10124 INVALID QTY"),

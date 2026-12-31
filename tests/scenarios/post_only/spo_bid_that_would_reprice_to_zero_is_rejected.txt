@@ -1,0 +1,11 @@
+@book empty
+
+> SELL 10 @ 1
+| ACCEPTED 1 SELL 10 @ 1
+
+# One tick below the best ask would be price 0
+> BUY 5 @ 2 SPO
+| REJECTED BUY 5 @ 2 SPO CANNOT REPRICE
+? order 1 ASK 10 @ 1
+? orders 1
+? levels BID

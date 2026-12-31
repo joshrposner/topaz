@@ -84,7 +84,7 @@ void remove_from_level(Map& book, Price price, OrderId id) {
 }
 }  // namespace
 
-// Responsible only for emission of `Rejected` or `Cancelled`
+// Responsible only for emission of `Rejected` or `Canceled`
 void OrderBook::cancel(Cancel c, std::vector<Event>* out) {
   auto it = orders_.find(c.id);
 

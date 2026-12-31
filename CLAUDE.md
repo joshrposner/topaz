@@ -62,7 +62,7 @@ cmake -S . -B build-debug -DCMAKE_BUILD_TYPE=Debug -DTPZ_ENABLE_SANITIZERS=ON
 cmake --build build-debug -j
 ```
 
-CMake options (all prefixed `TPZ_`): `TPZ_BUILD_TESTS`, `TPZ_BUILD_BENCH`, `TPZ_BUILD_EXAMPLES` (default ON when top-level), `TPZ_ENABLE_SANITIZERS`, `TPZ_WARNINGS_AS_ERRORS` (default OFF).
+CMake options (all prefixed `TPZ_`): `TPZ_BUILD_TESTS`, `TPZ_BUILD_BENCH` (default ON when top-level), `TPZ_BUILD_EXAMPLES`, `TPZ_ENABLE_SANITIZERS`, `TPZ_WARNINGS_AS_ERRORS` (default OFF).
 
 - Build out-of-source in `build*/` (gitignored).
 - Warnings and sanitizer flags live on the `tpz_options` interface target; link it to every first-party target, never to third-party code.

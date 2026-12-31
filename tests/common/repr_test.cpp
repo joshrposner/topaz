@@ -64,6 +64,10 @@ TEST(ReprTest, ReasonPostOnlyFills) {
   EXPECT_EQ("POST-ONLY WOULD FILL", repr(Rejected::Reason::PostOnlyFills));
 }
 
+TEST(ReprTest, ReasonCannotReprice) {
+  EXPECT_EQ("CANNOT REPRICE", repr(Rejected::Reason::CannotReprice));
+}
+
 // Events
 
 TEST(ReprTest, AcceptedLimitSell) {

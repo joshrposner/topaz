@@ -74,7 +74,8 @@ struct OrderIdTag {};
 using Price = StrongInt<PriceTag>;
 /// @brief Order quantity in whole units.
 using Qty = StrongInt<QtyTag>;
-/// @brief Client-assigned order identifier. A Cancel uses it to find its order.
+/// @brief Book-assigned order identifier, reported in `Accepted`. A Cancel or
+/// Modify uses it to find its order.
 using OrderId = StrongInt<OrderIdTag>;
 
 /// @brief Side of the book an order belongs to.
@@ -101,7 +102,8 @@ enum class Tif {
   /// arrival.
   PostOnly,
   /// Smart post-only: rest like GTC; if it would trade on arrival, reprice it
-  /// to one tick inside the best opposite price so that it rests instead.
+  /// to one tick inside the best opposite price so that it rests instead. If
+  /// that price is not valid, reject the whole order.
   SmartPostOnly,
 };
 
@@ -231,6 +233,9 @@ struct Rejected {
     OrderIdNotFound,
     ModifyNoChanges,
     PostOnlyFills,
+    /// A smart post-only order would trade, and one tick inside the best
+    /// opposite price is not a valid price (0 or less, or past the maximum).
+    CannotReprice,
   };
   Request request;
   Reason reason;

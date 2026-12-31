@@ -65,6 +65,11 @@ void OrderBook::dispatch(NewLimit order, std::vector<Event>* out) {
             TPZ_ASSERT(entry !=
                        buy_orders_.end());  // this would be an internal error
             Price best_bid = entry->first;
+            if (best_bid == std::numeric_limits<Price>::max()) {
+              // one tick above would overflow
+              emit(out, Rejected(order, Rejected::Reason::CannotReprice));
+              break;
+            }
             dispatch(NewLimit(order.side, best_bid + Price(1), order.qty,
                               Tif::GoodTilCancel),
                      out);
@@ -75,6 +80,11 @@ void OrderBook::dispatch(NewLimit order, std::vector<Event>* out) {
             TPZ_ASSERT(entry !=
                        sell_orders_.end());  // this would be an internal error
             Price best_ask = entry->first;
+            if (best_ask <= Price(1)) {
+              // one tick below would not be a valid price
+              emit(out, Rejected(order, Rejected::Reason::CannotReprice));
+              break;
+            }
             dispatch(NewLimit(order.side, best_ask - Price(1), order.qty,
                               Tif::GoodTilCancel),
                      out);
@@ -158,7 +168,7 @@ template <class Book>
 bool can_fulfill_book(Book& book,
                       std::unordered_map<OrderId, RestingOrder>& orders,
                       Side side, Price limit, Qty qty) {
-  for (auto [price, ids] : book) {
+  for (const auto& [price, ids] : book) {
     if (crosses(side, price, limit)) break;
     for (OrderId id : ids) {
       auto it = orders.find(id);
@@ -175,7 +185,7 @@ bool can_fulfill_book(Book& book,
 // side's map. No emissions.
 template <class Book>
 bool any_fill_book(Book& book, Side side, Price limit) {
-  for (auto [price, ids] : book) {
+  for (const auto& [price, ids] : book) {
     return !crosses(side, price, limit);
   }
   return false;

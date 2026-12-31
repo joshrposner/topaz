@@ -111,6 +111,8 @@ inline std::ostream& operator<<(std::ostream& os, Rejected::Reason reason) {
       return os << "ModifyNoChanges";
     case Rejected::Reason::PostOnlyFills:
       return os << "PostOnlyFills";
+    case Rejected::Reason::CannotReprice:
+      return os << "CannotReprice";
   }
   return os << "Reason(" << std::to_underlying(reason) << ')';
 }

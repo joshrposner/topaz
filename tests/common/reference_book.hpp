@@ -326,6 +326,11 @@ class ReferenceBook {
               auto entry = buy_orders_.begin();
               TPZ_ASSERT(entry != buy_orders_.end());
               Price best_bid = entry->first;
+              if (best_bid == std::numeric_limits<Price>::max()) {
+                reference_detail::emit(
+                    out, Rejected(order, Rejected::Reason::CannotReprice));
+                break;
+              }
               dispatch(NewLimit(order.side, best_bid + Price(1), order.qty,
                                 Tif::GoodTilCancel),
                        out);
@@ -335,6 +340,11 @@ class ReferenceBook {
               auto entry = sell_orders_.begin();
               TPZ_ASSERT(entry != sell_orders_.end());
               Price best_ask = entry->first;
+              if (best_ask <= Price(1)) {
+                reference_detail::emit(
+                    out, Rejected(order, Rejected::Reason::CannotReprice));
+                break;
+              }
               dispatch(NewLimit(order.side, best_ask - Price(1), order.qty,
                                 Tif::GoodTilCancel),
                        out);

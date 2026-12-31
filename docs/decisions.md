@@ -212,6 +212,16 @@ Expected cost: one read of the best opposite level per post-only order, plus one
 - *Emit `Modified` after `Accepted` for a repriced smart post-only*: the first version's comment described this. The order never rested at the requested price, so a "modified" event would describe a change that never happened.
 - *Reprice to join the best price on its own side*: also rests without trading, but can land much further from the market than "one tick inside the best opposite price", which is the conventional smart post-only behaviour.
 
+### A smart post-only that can't be repriced is rejected (2026-12-30)
+
+**Decision:** If a smart post-only order would trade and one tick inside the best opposite price is not a valid price, it is rejected with a new reason, `Rejected::Reason::CannotReprice`. That happens for a bid when the best ask is 1 (the new price would be 0), and for an ask when the best bid is the maximum `Price` (the new price would overflow). The `Rejected` carries the original request, and no id is used.
+
+**Reasoning:** Before this, a bid repriced to 0 went through the GTC re-dispatch and was rejected as `InvalidPrice`, carrying the internally built GTC request rather than what the client sent. An ask at the maximum price was signed overflow, which is undefined behaviour. A separate reason tells the client the order itself was valid but the book left no room to reprice it, and echoing the original request matches the plain post-only rejection.
+
+**Alternatives considered:**
+- *Reuse `InvalidPrice`*: the client's price was valid, so the reason would point at the wrong thing.
+- *Reuse `PostOnlyFills`* (fall back to plain post-only behaviour): accurate about why it couldn't rest, but hides that a reprice was attempted.
+
 ### Modify priority rules (2026-12-29)
 
 **Decision:** `Modify{id, new_price, new_qty}` changes a resting order in place and keeps its id. It emits `Modified{id, old_price, new_price, old_qty, new_qty}`, and never `Accepted`.
